@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mt Fuji Climb Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a calm guide for a first-time climber
+   IDEA the trailhead signboard: indigo board, white lettering, vermilion torii accent, numbered stations
+   PICTURE the climb as a journey up the mountain (start) and as your own elevation-over-time profile (plan)
+   COLOUR Hokusai indigo, snow white, volcanic ash, vermilion accent
+   TYPE Zen Kaku Gothic New 900 titles + 400/500 text
+   LAYOUT step bar on top; one step at a time; "Your climb" summary on the right (laptop) or folded at the top (phone) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1330);--ink:light-dark(#14203d,#e9edf7);--mute:light-dark(#55607a,#a7b0c8);--line:light-dark(#dfe3ec,#26315a);--card:light-dark(#f3f5fa,#121c40);--ind:#16306e;--ind2:#0f2353;--sun:#e4502b;--snow:#f5f7fc;--hi:light-dark(#16306e,#9fb6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{line-height:1.1;letter-spacing:-.02em;text-wrap:balance;margin:0}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+a{color:var(--hi)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--ind);color:#fff;padding:10px max(4vw,16px) 0}
+.top .row{max-width:1240px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:900;font-size:18px;display:flex;align-items:center;gap:10px}
+.brand i{width:26px;height:18px;flex:none;background:linear-gradient(#fff 0 35%,transparent 35%),var(--sun);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.reset{background:none;border:0;color:#c9d3ee;font-size:14px;min-height:44px;padding:0 4px;text-decoration:underline}
+.steps{max-width:1240px;margin:8px auto 0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;list-style:none;padding:0 0 10px}
+.steps::-webkit-scrollbar{display:none}
+.steps button{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px 6px 6px;border-radius:999px;border:0;background:transparent;color:#c9d3ee;font-weight:500;white-space:nowrap}
+.steps b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1.5px solid #ffffff66;font-size:14px}
+.steps .done b{background:#ffffff26;border-color:transparent;color:#fff}
+.steps [aria-current=step]{background:#fff;color:var(--ind);font-weight:700}
+.steps [aria-current=step] b{background:var(--sun);border-color:var(--sun);color:#fff}
+.layout{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 120px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.side{position:sticky;top:120px}
+.sum{background:var(--card);border-radius:14px;padding:16px}
+.sum h3{font-size:17px;margin-bottom:8px}
+.sum .rows{display:grid;gap:2px}
+.sum button{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:7px 6px;min-height:40px}
+.sum button:hover{background:color-mix(in srgb,var(--ind) 8%,transparent)}
+.sum .dt{font-size:13px;color:var(--mute);padding-top:2px}
+.sum .dd{margin:0;font-weight:700;font-size:15px;line-height:1.35}
+.sum .dd small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.sum .cost{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sum .cost b{font-size:22px;font-weight:900;white-space:nowrap}
+.msum{display:none;margin-bottom:16px}
+.msum summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-radius:12px;background:var(--card);font-weight:700;cursor:pointer;list-style:none}
+.msum summary::-webkit-details-marker{display:none}
+.msum summary span{font-weight:400;color:var(--mute);font-size:14px;white-space:nowrap}
+.msum .sum{border-radius:0 0 12px 12px;margin-top:-6px}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+.btn{min-height:48px;padding:10px 20px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:700}
+.btn.go{background:var(--sun);border-color:var(--sun);color:#fff;margin-left:auto}
+.btn.go:hover{filter:brightness(1.05)}
+section[data-step] h2{font-size:clamp(30px,4.4vw,44px);font-weight:900}
+.lede{color:var(--mute);max-width:62ch;margin:10px 0 0;font-size:17px}
+.eyebrow{font-size:14px;color:var(--sun);font-weight:700;margin-bottom:6px}
+.note{font-size:14px;color:var(--mute)}
+.panel{background:var(--card);border-radius:14px;padding:18px}
+.warn{border-radius:10px;padding:10px 14px;font-size:15px;margin:0 0 8px;background:color-mix(in srgb,var(--sun) 12%,var(--bg));border-left:4px solid var(--sun)}
+.warn.info{background:color-mix(in srgb,var(--ind) 10%,var(--bg));border-color:var(--ind)}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.side{display:none}.msum{display:block}}
+@media(max-width:700px){.nav{position:sticky;bottom:0;z-index:10;background:var(--bg);margin:20px calc(-1*max(4vw,16px)) 0;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}.layout{padding-bottom:24px}.brand span{font-size:16px}}
+</style>
+<header class="top">
+ <div class="row"><div class="brand"><i aria-hidden="true"></i><span>Mt Fuji climb planner</span></div><button class="reset" data-act="reset" type="button">Start over</button></div>
+ <ol class="steps" id="stepnav" aria-label="Planning steps"></ol>
+</header>
+
+<div class="layout">
+<main id="main">
+ <details class="msum" id="msum"><summary>Your climb so far <span id="msumcost"></span></summary><div class="sum" id="sum-m"></div></details>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center;margin-top:18px}
+.scene{border-radius:16px;overflow:hidden;background:var(--ind2)}
+.scene svg{display:block;width:100%;height:auto}
+.journey{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.journey li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.journey b.n{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--sun);color:#fff;font-weight:900}
+.journey strong{display:block;font-size:17px}
+.journey span{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:28px 0}
+.facts div{background:var(--card);border-radius:12px;padding:14px}
+.facts b{display:block;font-size:24px;font-weight:900;white-space:nowrap}
+.facts span{font-size:14px;color:var(--mute)}
+.season{margin:18px 0 0;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,var(--sun) 12%,var(--bg));font-size:15px}
+.gloss{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin:12px 0 0}
+.gloss div{padding:10px 0;border-bottom:1px solid var(--line)}
+.gloss dt{font-weight:700}
+.gloss dd{margin:2px 0 0;color:var(--mute);font-size:15px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.gloss{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section data-step="start" hidden>
+ <div class="eyebrow">Step 1 of 6 · Start here</div>
+ <h2>Climbing Mt Fuji, explained in a minute</h2>
+ <p class="lede">Japan's highest peak (3,776 m) is a long, steep walk, not a technical climb. No ropes, but it is tiring, cold at the top, and it needs bookings. This planner walks you through every decision.</p>
+ <div class="hero">
+  <div class="scene">
+   <svg viewBox="0 0 600 380" role="img" aria-label="The climb: bus to the 5th station, hike to a hut, sleep, summit at sunrise, walk down">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a45"/><stop offset=".75" stop-color="#2a3f86"/><stop offset="1" stop-color="#e98a5b"/></linearGradient>
+    <linearGradient id="rock" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d4740"/><stop offset=".55" stop-color="#7c635a"/><stop offset="1" stop-color="#3e2e2b"/></linearGradient></defs>
+    <rect width="600" height="380" fill="url(#sky)"/>
+    <g fill="#fff" opacity=".7"><circle cx="60" cy="40" r="1.6"/><circle cx="120" cy="80" r="1.2"/><circle cx="520" cy="50" r="1.5"/><circle cx="470" cy="110" r="1.1"/><circle cx="560" cy="150" r="1.3"/><circle cx="90" cy="140" r="1"/></g>
+    <circle cx="372" cy="64" r="22" fill="#e4502b"/><circle cx="372" cy="64" r="34" fill="#e4502b" opacity=".18"/>
+    <path d="M0 380 L0 330 C60 320 120 300 170 268 L262 92 Q300 78 338 92 L430 268 C480 300 540 320 600 330 L600 380Z" fill="url(#rock)"/>
+    <path d="M262 92 Q300 78 338 92 L366 146 Q350 160 334 148 Q318 166 300 150 Q282 168 266 148 Q250 160 234 146Z" fill="#f5f7fc"/>
+    <path d="M0 380 L0 344 C120 330 220 318 300 322 C380 318 480 330 600 344 L600 380Z" fill="#2c4a3a"/>
+    <path d="M196 262 L214 232 L206 206 L228 180 L222 156 L246 132 L262 112 L284 96" fill="none" stroke="#ffd2c4" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
+    <path d="M316 96 L342 126 L360 168 L382 214 L404 262" fill="none" stroke="#ffd2c4" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" opacity=".8"/>
+    <rect x="150" y="262" width="40" height="18" rx="4" fill="#f2c230"/><circle cx="160" cy="282" r="4" fill="#14203d"/><circle cx="182" cy="282" r="4" fill="#14203d"/>
+    <path d="M236 150 l12 -10 l12 10 v12 h-24z" fill="#f5f7fc"/><rect x="244" y="152" width="8" height="10" fill="#e4502b"/>
+    <g font-family="Zen Kaku Gothic New,system-ui,sans-serif" font-weight="900" font-size="20" text-anchor="middle">
+     <circle cx="170" cy="240" r="17" fill="#e4502b"/><text x="170" y="247" fill="#fff">1</text>
+     <circle cx="212" cy="196" r="17" fill="#e4502b"/><text x="212" y="203" fill="#fff">2</text>
+     <circle cx="226" cy="122" r="17" fill="#e4502b"/><text x="226" y="129" fill="#fff">3</text>
+     <circle cx="300" cy="56" r="17" fill="#e4502b"/><text x="300" y="63" fill="#fff">4</text>
+     <circle cx="396" cy="196" r="17" fill="#e4502b"/><text x="396" y="203" fill="#fff">5</text>
+    </g>
+   </svg>
+  </div>
+  <ol class="journey">
+   <li><b class="n">1</b><div><strong>Bus to a "5th station"</strong><span>Roads stop about halfway up, at 1,440–2,400 m. There are four, one for each trail.</span></div></li>
+   <li><b class="n">2</b><div><strong>Day 1: hike up for 3–6 hours</strong><span>On a rocky, zig-zag trail past numbered rest stops called stations.</span></div></li>
+   <li><b class="n">3</b><div><strong>Sleep a few hours in a mountain hut</strong><span>A basic lodge with dinner and a futon in a shared room. It must be booked.</span></div></li>
+   <li><b class="n">4</b><div><strong>Day 2: summit at sunrise</strong><span>Leave around 1–3 am with a headlamp to watch the sunrise (goraikō) from the top.</span></div></li>
+   <li><b class="n">5</b><div><strong>Walk down for 3–4 hours</strong><span>Back to the same 5th station and the bus home.</span></div></li>
+  </ol>
+ </div>
+ <div class="photos" id="startph"></div>
+ <div class="facts">
+  <div><b>Jul–Sep 10</b><span>The only time trails are open</span></div>
+  <div><b>¥4,000</b><span>Climbing fee per person</span></div>
+  <div><b>About ¥30k</b><span>Typical cost each, including hut and bus</span></div>
+  <div><b>8–12 hours</b><span>Walking in total, over two days</span></div>
+ </div>
+ <h3 style="font-size:22px">Words you'll see</h3>
+ <dl class="gloss">
+  <div><dt>5th station</dt><dd>Where the road ends and the trail starts. Each trail has its own.</dd></div>
+  <div><dt>Stations (6th, 7th, Hon-8th…)</dt><dd>Numbered stops on the way up. "Hon-" (original) marks a second stop with the same number.</dd></div>
+  <div><dt>Mountain hut</dt><dd>A simple lodge on the trail. Shared rooms, simple meals, no showers, mostly cash.</dd></div>
+  <div><dt>Goraikō</dt><dd>Sunrise seen from the mountain, and the reason most people climb overnight.</dd></div>
+  <div><dt>Gate hours</dt><dd>Entry is allowed 03:00–14:00. Outside those hours you need a hut booking.</dd></div>
+  <div><dt>Bullet climbing</dt><dd>Climbing through the night without sleep. Dangerous, and now limited by the gate hours.</dd></div>
+  <div><dt>Ohachi-meguri</dt><dd>The walk around the crater rim at the top, about 90 minutes.</dd></div>
+  <div><dt>Sunabashiri</dt><dd>A "sand run": a loose volcanic gravel slope you descend quickly.</dd></div>
+ </dl>
+ <p class="season" id="season"></p>
+ <div class="nav"><button class="btn go" data-go="you" type="button">Start planning</button></div>
+</section>
+
+<style>
+.qgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:20px}
+.q{padding:14px 0;border-top:1px solid var(--line)}
+.q:first-child{border-top:0;padding-top:0}
+.q h3{font-size:17px;font-weight:700;margin-bottom:10px}
+.q small{display:block;font-size:14px;font-weight:400;color:var(--mute);margin-top:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);text-align:left;line-height:1.25}
+.opts button:hover{border-color:var(--ind)}
+.opts button[aria-pressed=true]{background:var(--ind);border-color:var(--ind);color:#fff;font-weight:700}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:48px;height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:22px}
+.stepper output{min-width:7.5em;text-align:center;font-size:18px;font-weight:700}
+.rec{position:sticky;top:130px;background:var(--ind);color:#fff;border-radius:16px;padding:22px}
+.rec .k{font-size:14px;opacity:.8}
+.rec h3{font-size:clamp(30px,3.6vw,40px);font-weight:900;margin:4px 0 10px}
+.rec ul{margin:0 0 16px;padding-left:20px;color:#dfe5f5;font-size:15px}
+.rec li{margin-bottom:4px}
+.rank{display:grid;gap:4px}
+.rank button{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3em;gap:10px;align-items:center;min-height:42px;padding:4px 8px;border-radius:8px;border:1px solid transparent;background:transparent;color:#fff;text-align:left}
+.rank button[aria-pressed=true]{background:var(--ind2);border-color:#ffffff33}
+.rank i{display:block;height:10px;border-radius:99px;background:#ffffff26;overflow:hidden}
+.rank i b{display:block;height:100%;background:#ffb39f}
+.rank button:first-child i b{background:var(--sun)}
+.rank em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.rec .note{color:#c9d3ee;margin:10px 0 0}
+@media(max-width:820px){.qgrid{grid-template-columns:minmax(0,1fr)}.rec{position:static}}
+</style>
+<section data-step="you" hidden>
+ <div class="eyebrow">Step 2 of 6 · About you</div>
+ <h2>Tell us about your trip</h2>
+ <p class="lede">Eight quick taps. There are four trails up Fuji, and the right one depends on where you're coming from, your experience and what you want.</p>
+ <div class="qgrid"><div id="qs"></div><aside class="rec" id="rec" aria-live="polite"></aside></div>
+ <div class="nav"><button class="btn" data-go="start" type="button">Back</button><button class="btn go" data-go="trail" type="button" id="toTrail">See my trail</button></div>
+</section>
+
+<style>
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}
+.tabs button{min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:8px}
+.tabs button[aria-pressed=true]{background:var(--ind);border-color:var(--ind);color:#fff;font-weight:700}
+.tabs .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.tabs em{font-style:normal;font-size:13px;background:var(--sun);color:#fff;border-radius:99px;padding:0 8px}
+.tcard{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tart{position:relative;background:#0f2353}
+.tart svg{display:block;width:100%;height:auto;max-height:280px}
+.tart figcaption{position:absolute;left:12px;bottom:10px;right:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:13px;color:#fff}
+.tart figcaption span{background:#0f2353cc;padding:3px 8px;border-radius:6px}
+.tart figcaption a{background:#fff;color:#16306e;font-weight:700;padding:6px 12px;border-radius:999px;text-decoration:none;min-height:32px}
+.walkh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:24px 0 10px}
+.wnav{display:flex;gap:6px}
+.wb{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:22px;line-height:1}
+.walk{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 12px;scrollbar-width:thin}
+.wc{flex:0 0 min(78%,280px);scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.wth{position:relative;aspect-ratio:4/3;background:linear-gradient(160deg,#16306e,#7c635a)}
+.wth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wn{position:absolute;left:10px;top:10px;width:30px;height:30px;border-radius:50%;background:var(--sun);color:#fff;font-weight:900;display:grid;place-items:center;font-size:15px}
+.wt{position:absolute;left:10px;bottom:10px;background:#0f2353d9;color:#fff;font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.wtx{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px;flex:1}
+.wtx b{font-size:17px}
+.wtx span{font-size:14px;color:var(--mute)}
+.wtx p{margin:6px 0 0;font-size:14px}
+.wtx small{margin-top:auto;padding-top:6px;font-size:12px;color:var(--mute)}
+.wtx small a{color:var(--mute)}
+.vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0 6px}
+.vid{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.vid:hover{border-color:var(--ind)}
+.vth{position:relative;display:block;aspect-ratio:16/9;background:linear-gradient(135deg,var(--ind),#3b56a4)}
+.vth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vth i{position:absolute;left:50%;top:50%;width:56px;height:40px;margin:-20px 0 0 -28px;border-radius:12px;background:var(--sun)}
+.vth i::after{content:"";position:absolute;left:22px;top:11px;border-left:16px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent}
+.vid.more .vth{background:linear-gradient(135deg,#7c635a,#3e2e2b)}
+.vid b{display:block;padding:10px 12px 2px;font-size:15px}
+.vid small{display:block;padding:0 12px 10px;font-size:13px;color:var(--mute)}
+.photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:14px 0}
+.photos:not(:has(.ph)){display:none}
+.ph{margin:0;border-radius:12px;overflow:hidden;background:var(--card)}
+.ph img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:var(--line)}
+.ph figcaption{padding:8px 10px;font-size:13px;color:var(--mute);line-height:1.35}
+.ph figcaption a{color:var(--mute)}
+.ph.mini{width:112px;flex:none;border-radius:8px}
+.ph.mini img{aspect-ratio:4/3}
+.ph.mini figcaption{padding:3px 4px;font-size:11px}
+.hn .row{display:flex;gap:12px;align-items:flex-start}
+.phnote{display:none;font-size:14px;color:var(--mute);margin:8px 0 0}
+body.nophotos .phnote{display:block}
+.huthow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0 4px}
+.huthow figure{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.huthow svg{display:block;width:100%;height:auto}
+.huthow figcaption{padding:10px 14px;font-size:15px}
+.huthow figcaption b{display:block;font-size:16px}
+.hutday{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px;list-style:none;padding:0}
+.hutday li{background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px}
+.hutday b{display:block;font-size:17px;font-weight:900;color:var(--sun)}
+.rt svg{display:block;width:100%;height:auto;margin-bottom:8px;border-radius:6px}
+.hn a{font-size:13px;font-weight:700;margin-left:6px;white-space:nowrap}
+@media(max-width:700px){.huthow{grid-template-columns:minmax(0,1fr)}.hutday{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.thead{background:var(--ind);color:#fff;padding:18px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;align-items:end}
+.thead h3{font-size:30px;font-weight:900}
+.thead small{display:block;opacity:.8;font-size:14px}
+.tstats{display:flex;flex-wrap:wrap;gap:6px 22px}
+.tstats div{font-size:13px;opacity:.85}
+.tstats b{display:block;font-size:20px;font-weight:900;opacity:1;white-space:nowrap}
+.tbody{padding:18px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+.tbody h4{font-size:16px;margin-bottom:6px}
+.pc{list-style:none;margin:0;padding:0;font-size:15px}
+.pc li{padding-left:1.3em;position:relative;margin-bottom:6px}
+.pc li::before{position:absolute;left:0;font-weight:900}
+.pc.pro li::before{content:"+";color:var(--hi)}
+.pc.con li::before{content:"−";color:var(--sun)}
+.tbody .wide{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px}
+.tbody p{margin:0 0 6px;font-size:15px}
+.cmp{margin-top:20px}
+.cmp summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.tbody{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+<section data-step="trail" hidden>
+ <div class="eyebrow">Step 3 of 6 · Trail</div>
+ <h2 id="trailTitle">Your trail</h2>
+ <p class="lede">Here's what this trail is like and how to get to it. Tap another trail to compare. You can change your mind at any step.</p>
+ <div class="tabs" id="ttabs" role="group" aria-label="Trails"></div>
+ <div id="tcard"></div>
+ <details class="cmp"><summary>Compare all four trails side by side</summary><div class="scroll"><table id="cmpT"></table></div></details>
+ <div class="nav"><button class="btn" data-go="you" type="button">Back</button><button class="btn go" data-go="stay" type="button" id="toStay">Choose this trail</button></div>
+</section>
+
+<style>
+.sub{font-size:24px;font-weight:900;margin:30px 0 6px}
+.cal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:14px 0 8px}
+.mon h4{font-size:15px;margin-bottom:6px}
+.wk,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.wk span{font-size:13px;color:var(--mute);text-align:center}
+.d{position:relative;min-height:38px;border:0;border-radius:6px;font-size:14px;background:var(--card);font-variant-numeric:tabular-nums}
+.d.good{background:var(--ind);color:#fff;font-weight:700}
+.d.wkend{background:color-mix(in srgb,var(--sun) 22%,var(--bg))}
+.d.peak{background:var(--sun);color:#fff;font-weight:700}
+.d.closed{background:transparent;color:var(--mute);text-decoration:line-through;cursor:not-allowed}
+.d.rain::after{content:"";position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:#7fb6ff}
+.d.pick{outline:3px solid var(--sun);outline-offset:1px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute)}
+.lg span{display:flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;position:relative}
+.datepick{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px;padding:12px 16px;border-radius:12px;background:var(--card)}
+.datepick b{font-size:18px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.modes button{text-align:left;border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg);min-height:44px}
+.modes button b{display:block;font-size:18px}
+.modes button span{font-size:15px;color:var(--mute)}
+.modes button[aria-pressed=true]{border-color:var(--ind);box-shadow:inset 0 0 0 2px var(--ind)}
+.rt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.rt div{border:1px solid var(--line);border-radius:10px;padding:12px}
+.rt b{display:block}
+.rt .px{color:var(--sun);font-weight:900;font-size:17px;white-space:nowrap}
+.rt p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.hbar{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{min-height:40px;padding:4px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg)}
+.chip[aria-pressed=true]{background:var(--ind);border-color:var(--ind);color:#fff;font-weight:700}
+.hkey{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin-bottom:6px}
+.hkey span{display:flex;align-items:center;gap:6px}
+.hkey i{width:22px;height:10px;border-radius:99px;background:var(--ind)}
+.hkey i.d2{background:var(--sun)}
+.hl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.hl li{display:grid;grid-template-columns:minmax(0,1.3fr) 7.5em minmax(0,1.6fr) auto;gap:8px 18px;align-items:center;padding:12px 8px;border-bottom:1px solid var(--line);border-radius:8px}
+.hl li.on{background:color-mix(in srgb,var(--ind) 9%,var(--bg));box-shadow:inset 3px 0 0 var(--ind)}
+.hn b{display:block;font-size:17px}
+.hn span{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--card);margin:4px 4px 0 0}
+.hp{text-align:right;font-variant-numeric:tabular-nums}
+.hp b{display:block;font-size:19px;font-weight:900;white-space:nowrap}
+.hp span{font-size:13px;color:var(--mute);white-space:nowrap}
+.split{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--line)}
+.split i{display:block;height:100%;background:var(--ind)}
+.split i+i{background:var(--sun)}
+.ef small{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);margin-top:4px}
+.ef small b{color:var(--ink)}
+.pick{min-height:44px;padding:6px 14px;border-radius:10px;border:1.5px solid var(--ind);background:var(--bg);font-weight:700;white-space:nowrap}
+.on .pick{background:var(--ind);color:#fff}
+@media(max-width:820px){.cal{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.hl li{grid-template-columns:minmax(0,1fr) auto}.ef{grid-column:1/-1}.hl li .pick{grid-column:1/-1}.modes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section data-step="stay" hidden>
+ <div class="eyebrow">Step 4 of 6 · Date and hut</div>
+ <h2>Pick your date and where to sleep</h2>
+ <p class="lede">Dark blue days suit your answers best. Then choose a hut: higher huts cost more, but they leave a shorter climb in the dark to the sunrise.</p>
+ <h3 class="sub">1. Choose a date in 2027</h3>
+ <div id="calw"></div>
+ <h3 class="sub">2. Overnight or in one day?</h3>
+ <div class="modes" id="modes"></div>
+ <div id="hutw">
+  <h3 class="sub">3. Choose your hut</h3>
+  <div class="rt">
+   <div><svg viewBox="0 0 200 90" aria-hidden="true"><rect width="200" height="90" fill="#6b4f3a"/><rect y="56" width="200" height="34" fill="#8a6a4c"/><rect y="20" width="200" height="6" fill="#4d3829"/><g id="fut"><rect x="6" y="50" width="20" height="30" rx="3" fill="#f5f7fc"/><rect x="6" y="62" width="20" height="18" rx="3" fill="#d8342c"/><circle cx="16" cy="55" r="4.5" fill="#2a1d14"/></g><use href="#fut" x="24"/><use href="#fut" x="48"/><use href="#fut" x="72"/><use href="#fut" x="96"/><use href="#fut" x="120"/><use href="#fut" x="144"/><use href="#fut" x="168"/><g opacity=".9"><rect x="6" y="28" width="188" height="16" fill="#5a4231"/><g fill="#f5f7fc"><rect x="10" y="30" width="18" height="10" rx="2"/><rect x="34" y="30" width="18" height="10" rx="2"/><rect x="58" y="30" width="18" height="10" rx="2"/><rect x="82" y="30" width="18" height="10" rx="2"/><rect x="106" y="30" width="18" height="10" rx="2"/><rect x="130" y="30" width="18" height="10" rx="2"/><rect x="154" y="30" width="18" height="10" rx="2"/><rect x="178" y="30" width="14" height="10" rx="2"/></g></g></svg><b>Shared dorm</b><span class="px">¥10,000–17,600</span><p>The norm: a futon in a shared room, with dinner and breakfast.</p></div>
+   <div><svg viewBox="0 0 200 90" aria-hidden="true"><rect width="200" height="90" fill="#6b4f3a"/><rect x="20" y="10" width="160" height="72" fill="#8a6a4c" stroke="#4d3829" stroke-width="4"/><rect x="150" y="30" width="22" height="52" fill="#c9a27a" stroke="#4d3829" stroke-width="2"/><circle cx="155" cy="58" r="2" fill="#4d3829"/><rect x="34" y="44" width="34" height="32" rx="4" fill="#f5f7fc"/><rect x="34" y="56" width="34" height="20" rx="4" fill="#2e6fd6"/><circle cx="51" cy="50" r="5" fill="#2a1d14"/><rect x="78" y="44" width="34" height="32" rx="4" fill="#f5f7fc"/><rect x="78" y="56" width="34" height="20" rx="4" fill="#2e6fd6"/><circle cx="95" cy="50" r="5" fill="#2a1d14"/><rect x="40" y="18" width="40" height="18" fill="#bcd3f5" stroke="#4d3829" stroke-width="2"/></svg><b>Private room</b><span class="px">from ¥14,000</span><p>Rare. Good for couples, families and light sleepers. Book first.</p></div>
+   <div><svg viewBox="0 0 200 90" aria-hidden="true"><rect width="200" height="90" fill="#6b4f3a"/><rect y="56" width="200" height="34" fill="#8a6a4c"/><rect x="20" y="48" width="44" height="34" rx="4" fill="#f5f7fc"/><rect x="20" y="60" width="44" height="22" rx="4" fill="#d8342c"/><circle cx="42" cy="54" r="5" fill="#2a1d14"/><path d="M110 46 h56 a28 22 0 0 1 -56 0z" fill="#f5f7fc"/><path d="M110 46 h56 a28 22 0 0 1 -56 0z" fill="none" stroke="#2a1d14" stroke-width="2"/><path d="M104 22 L172 80" stroke="#e4502b" stroke-width="7" stroke-linecap="round"/></svg><b>Room only</b><span class="px">−¥2,000–3,000</span><p>No meals. Cooking is banned, so the saving is small.</p></div>
+   <div><svg viewBox="0 0 200 90" aria-hidden="true"><rect width="200" height="90" fill="#8fb3e8"/><path d="M0 90 L0 60 L200 40 L200 90Z" fill="#7c635a"/><rect x="40" y="34" width="110" height="36" fill="#f5f7fc"/><path d="M32 38 L95 14 L158 38Z" fill="#16306e"/><rect x="88" y="50" width="16" height="20" fill="#6b4f3a"/><g fill="#bcd3f5"><rect x="52" y="44" width="20" height="12"/><rect x="118" y="44" width="20" height="12"/></g><rect x="150" y="60" width="40" height="16" rx="3" fill="#f2c230"/><circle cx="158" cy="78" r="3.5" fill="#14203d"/><circle cx="182" cy="78" r="3.5" fill="#14203d"/></svg><b>5th-station lodge</b><span class="px">¥12,500–13,000</span><p>Sleep at the trailhead to adjust to altitude, then climb all the way the next day.</p></div>
+  </div>
+  <h4 style="font-size:18px;margin:22px 0 4px">What a hut is like</h4>
+  <div class="huthow">
+   <figure><svg viewBox="0 0 400 200" role="img" aria-label="Illustration of a Fuji mountain hut: a low stone-walled lodge on a steep gravel slope">
+    <defs><linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16306e"/><stop offset="1" stop-color="#e98a5b"/></linearGradient></defs>
+    <rect width="400" height="200" fill="url(#hsky)"/><circle cx="330" cy="46" r="14" fill="#f5f7fc" opacity=".9"/>
+    <path d="M0 200 L0 150 L400 70 L400 200Z" fill="#7c635a"/><path d="M0 200 L0 170 L400 100 L400 200Z" fill="#5d4740"/>
+
+    <rect x="96" y="96" width="190" height="56" fill="#8c8c86"/><g fill="#6f6f69"><rect x="100" y="132" width="24" height="16"/><rect x="128" y="134" width="22" height="14"/><rect x="154" y="132" width="26" height="16"/><rect x="184" y="134" width="22" height="14"/><rect x="210" y="132" width="26" height="16"/><rect x="240" y="134" width="22" height="14"/><rect x="266" y="132" width="18" height="16"/></g>
+    <path d="M86 100 L292 84 L292 92 L86 108Z" fill="#3d4b5c"/><path d="M86 100 L292 84" stroke="#9fb0c4" stroke-width="2"/>
+    <rect x="150" y="104" width="34" height="24" fill="#f2d28a"/><rect x="200" y="104" width="34" height="24" fill="#f2d28a"/><rect x="248" y="102" width="22" height="46" fill="#5b3b2a"/>
+    <rect x="108" y="66" width="70" height="22" fill="#f5f7fc" stroke="#2a1d14" stroke-width="2"/><text x="143" y="82" text-anchor="middle" font-size="14" font-weight="900" fill="#2a1d14" font-family="Zen Kaku Gothic New,sans-serif">八合目</text><rect x="141" y="88" width="4" height="12" fill="#2a1d14"/>
+    <rect x="300" y="128" width="40" height="6" fill="#6b4f3a"/><rect x="304" y="134" width="4" height="10" fill="#6b4f3a"/><rect x="332" y="134" width="4" height="10" fill="#6b4f3a"/>
+    <g fill="#14203d"><circle cx="60" cy="150" r="5"/><rect x="56" y="155" width="8" height="16" rx="3"/><circle cx="372" cy="98" r="5"/><rect x="368" y="103" width="8" height="16" rx="3"/></g><circle cx="60" cy="150" r="2" fill="#ffe27a"/>
+   </svg><figcaption><b>Outside</b>A low stone-and-metal lodge on the trail, with a station signboard, benches, a shop window and paid toilets. Walking sticks can be branded at the counter.</figcaption></figure>
+   <figure><svg viewBox="0 0 400 200" role="img" aria-label="Illustration of the inside of a mountain hut: two tiers of sleeping platforms with futons side by side">
+    <rect width="400" height="200" fill="#6b4f3a"/><rect y="0" width="400" height="14" fill="#4d3829"/>
+    <rect x="0" y="66" width="400" height="10" fill="#4d3829"/><rect x="0" y="150" width="400" height="12" fill="#4d3829"/><rect x="0" y="162" width="400" height="38" fill="#3e2e22"/>
+    <g id="row"><rect x="10" y="40" width="30" height="26" rx="3" fill="#f5f7fc"/><rect x="10" y="50" width="30" height="16" rx="3" fill="#2e6fd6"/><circle cx="25" cy="44" r="5" fill="#2a1d14"/></g>
+    <use href="#row" x="36"/><use href="#row" x="72"/><use href="#row" x="108"/><use href="#row" x="144"/><use href="#row" x="180"/><use href="#row" x="216"/><use href="#row" x="252"/><use href="#row" x="288"/><use href="#row" x="324"/><use href="#row" x="360"/>
+    <use href="#row" y="84"/><use href="#row" x="36" y="84"/><use href="#row" x="72" y="84"/><use href="#row" x="108" y="84"/><use href="#row" x="144" y="84"/><use href="#row" x="180" y="84"/><use href="#row" x="216" y="84"/><use href="#row" x="252" y="84"/><use href="#row" x="288" y="84"/><use href="#row" x="324" y="84"/><use href="#row" x="360" y="84"/>
+    <g fill="#c9a27a"><rect x="40" y="172" width="20" height="16" rx="2"/><rect x="66" y="174" width="26" height="14" rx="2"/><rect x="300" y="170" width="22" height="18" rx="2"/></g><rect x="190" y="18" width="20" height="10" rx="2" fill="#ffe27a"/>
+   </svg><figcaption><b>Inside</b>Two tiers of shared platforms, futon next to futon, mixed. On peak nights you get about a shoulder's width. Bags stay by your feet or in a cubby.</figcaption></figure>
+  </div>
+  <div class="photos" id="hutph"></div>
+  <ol class="hutday"><li><b>14:00–17:00</b>Arrive and check in. Pay in cash at many huts.</li><li><b>17:00–18:00</b>Simple dinner, often curry and rice.</li><li><b>19:00–20:00</b>Lights out. Sleep in your clothes.</li><li><b>Midnight–02:00</b>Wake, breakfast box, headlamp on, go.</li></ol>
+  <p class="note">Huts have no showers or baths and no bins. Earplugs help. Each hut links to its own website or the official hut list.</p>
+  <div class="hbar" id="hsort"></div>
+  <div class="hkey"><span><i></i>Day 1: trailhead to hut</span><span><i class="d2"></i>Day 2: hut to summit, in the dark</span></div>
+  <ul class="hl" id="hl"></ul>
+  <p class="note">Prices are 2026 rates per person in a shared room with dinner and breakfast, on the cheapest day. Fridays, Saturdays, holidays and Obon usually add ¥1,000–3,000. Confirm on the hut's own site.</p>
+ </div>
+ <div class="nav"><button class="btn" data-go="trail" type="button">Back</button><button class="btn go" data-go="plan" type="button">See my plan</button></div>
+</section>
+
+<style>
+.pgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+.chart{background:var(--ind2);border-radius:14px;overflow:hidden;color:#fff}
+.fig{position:relative;min-height:380px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 16px;border-top:1px solid #ffffff22}
+.ctl label{display:block;font-size:13px;color:#c9d3ee;margin-bottom:4px}
+.ctl input,.ctl select{width:100%;min-height:44px;border-radius:8px;border:1px solid #ffffff44;background:#0a1a42;color:#fff;padding:8px 10px;color-scheme:dark}
+.ctl .chk{display:flex;gap:8px;align-items:center;font-size:15px;grid-column:1/-1;color:#fff}
+.ctl .chk input{width:20px;height:20px;min-height:0;accent-color:var(--sun)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:4.4em minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.tl time{font-size:21px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.15}
+.tl time sup{font-size:11px;color:var(--sun)}
+.tl b{display:block;line-height:1.3}
+.tl span{font-size:14px;color:var(--mute)}
+.tl li.key time{color:var(--sun)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpis div{background:var(--card);border-radius:10px;padding:10px 12px}
+.kpis b{display:block;font-size:20px;font-weight:900;white-space:nowrap}
+.kpis span{font-size:13px;color:var(--mute)}
+.costt{width:100%;border-collapse:collapse;font-size:15px}
+.costt td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.costt td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:12px}
+.costt small{display:block;color:var(--mute);font-size:13px}
+.costt tr.tot td{border:0;font-weight:900;font-size:20px}
+.togs{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:15px}
+.togs label{display:flex;gap:6px;align-items:center;min-height:40px;cursor:pointer}
+.togs input{width:18px;height:18px;accent-color:var(--sun)}
+@media(max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{min-height:300px}.ctl{grid-template-columns:minmax(0,1fr)}.kpis b{font-size:17px}}
+</style>
+<section data-step="plan" hidden>
+ <div class="eyebrow">Step 5 of 6 · Your plan</div>
+ <h2 id="planTitle">Your climb, hour by hour</h2>
+ <p class="lede">The chart shows your height over time. The dark band is night, and the red square is your hut. Change the start time or pace and everything updates.</p>
+ <div class="pgrid">
+  <div>
+   <div class="chart">
+    <div class="fig"><svg id="prof" role="img" aria-label="Elevation over time for your planned climb"></svg></div>
+    <div class="ctl">
+     <div><label for="start">Leave the 5th station at</label><input type="time" id="start" step="900"></div>
+     <div><label for="pace">Walking pace</label><select id="pace"><option value="1.2">Relaxed (+20%)</option><option value="1">Standard</option><option value="0.85">Fast (−15%)</option></select></div>
+     <label class="chk"><input type="checkbox" id="crater"> Add the crater walk at the top (about 90 min)</label>
+    </div>
+   </div>
+   <h3 class="sub">What it costs</h3>
+   <div id="cost"></div>
+  </div>
+  <div>
+   <div class="kpis" id="kpis"></div>
+   <div id="warns"></div>
+   <ol class="tl" id="tl"></ol>
+   <p class="note">Times come from standard trail times without long breaks. Sunrise and sunset times are approximate for the summit.</p>
+  </div>
+ </div>
+ <div class="nav"><button class="btn" data-go="stay" type="button">Back</button><button class="btn go" data-go="book" type="button">Book and pack</button></div>
+</section>
+
+<style>
+.bgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;margin-top:20px;align-items:start}
+.todo{list-style:none;margin:0;padding:0}
+.todo li{border-top:1px solid var(--line)}
+.todo label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;cursor:pointer}
+.todo input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--sun)}
+.todo b{display:block;font-size:17px}
+.todo .when{display:inline-block;font-size:13px;font-weight:700;color:var(--sun);margin-bottom:2px}
+.todo span{font-size:15px;color:var(--mute)}
+.todo li:has(input:checked) b{text-decoration:line-through;opacity:.6}
+.meter{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;background:var(--sun)}
+.groups h4{font-size:15px;color:var(--mute);margin:14px 0 2px}
+.item{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--sun);flex:none}
+.item small{display:block;color:var(--mute);font-size:13px}
+.item:has(input:checked) b{text-decoration:line-through;opacity:.55}
+.safe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.safe div{border-top:3px solid var(--sun);padding-top:10px;font-size:15px}
+.safe b{display:block;font-size:17px;margin-bottom:4px}
+.sos{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:16px;padding:14px 18px;background:var(--ind);color:#fff;border-radius:12px}
+.sos b{font-size:28px;font-weight:900;color:#ffd2c4;margin-right:8px}
+.copy{margin-top:14px}
+#plantext{white-space:pre-wrap;font-size:14px;background:var(--card);padding:12px;border-radius:10px;margin-top:10px}
+.links a{display:inline-block;margin:0 16px 6px 0;padding:6px 0}
+@media(max-width:900px){.bgrid{grid-template-columns:minmax(0,1fr)}.safe{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section data-step="book" hidden>
+ <div class="eyebrow">Step 6 of 6 · Book and pack</div>
+ <h2>Your booking checklist</h2>
+ <p class="lede">Made from your choices. Tick things off as you go; ticks are saved on this device. 2027 booking dates aren't out yet, so these use 2026 dates as a guide.</p>
+ <div class="bgrid">
+  <div>
+   <div class="meter"><i id="tbar" style="width:0"></i></div>
+   <ul class="todo" id="todo"></ul>
+   <button class="btn go copy" data-act="copy" type="button" style="margin-left:0">Copy my plan</button>
+   <p class="note" id="copymsg" aria-live="polite"></p>
+   <div id="plantext" hidden></div>
+   <h3 class="sub">Staying safe</h3>
+   <div class="safe">
+    <div><b>Altitude</b>Rest about an hour at the 5th station before starting, walk slowly, drink often. If a headache or nausea gets worse, go down.</div>
+    <div><b>Cold and storms</b>Near freezing with wind at dawn, even in August. Afternoon thunderstorms and fog are common, so check the summit forecast.</div>
+    <div><b>Turn-back time</b>Agree a time to turn around and keep to it. Most falls happen tired, on the way down.</div>
+    <div><b>Stay on your colour</b>Each trail has its own sign colour. Follow it at every junction, especially on the descent.</div>
+   </div>
+   <div class="sos"><div><b>110</b>Police and mountain rescue</div><div><b>119</b>Ambulance and fire</div></div>
+  </div>
+  <div class="panel">
+   <h3 style="font-size:22px">Packing list</h3>
+   <p class="note" id="pcount" style="margin:6px 0 0"></p>
+   <div class="meter"><i id="pbar" style="width:0"></i></div>
+   <div class="groups" id="groups"></div>
+   <h3 style="font-size:18px;margin-top:20px">Official sources</h3>
+   <p class="links"><a href="https://www.fujisan-climb.jp/en/">Official Mt Fuji climbing site</a><a href="https://www.fujisan-climb.jp/en/faq/">Rules FAQ</a><a href="https://www.fujisan-climb.jp/en/comparison-of-routes/">Trail comparison</a></p>
+  </div>
+ </div>
+ <div class="nav"><button class="btn" data-go="plan" type="button">Back</button></div>
+</section>
+</main>
+<aside class="side"><div class="sum" id="sum-d"></div></aside>
+</div>
+
+<script>
+{
+// ================= data =================
+const TR=[
+ {id:'yoshida',name:'Yoshida',pref:'Yamanashi',open:'Jul 1 – Sep 10',up:360,down:230,sig:'#f2c230',sigN:'yellow',n:114857,hut:3,
+  st:[['5th station',2305],['6th',2390],['7th',2700],['8th',3020],['Hon-8th',3360],['9th',3600],['Summit',3776]],
+  pro:['Most huts on the mountain, plus beds at the 5th station','Doctors on duty at the 7th and 8th station first-aid posts','A direct bus from Shinjuku','Separate up and down trails, so less passing traffic'],
+  con:['About half of all climbers, with summit queues before sunrise','Daily cap of 4,000 people and an advance booking','Above the Hon-8th it merges with Subashiri, so even busier','No huts or toilets on the descent between the 8th and 7th']},
+ {id:'subashiri',name:'Subashiri',pref:'Shizuoka',open:'Jul 1 – Sep 10',up:370,down:220,sig:'#d8342c',sigN:'red',n:22830,hut:3,
+  st:[['5th station',1970],['6th',2400],['7th',2900],['8th',3250],['Hon-8th',3360],['9th',3600],['Summit',3776]],
+  pro:['Forest trail up to about the 7th: shade and quiet','You can see the sunrise from anywhere above the tree line','A fast, fun sand-run descent (sunabashiri)','Well-spaced huts and no daily cap'],
+  con:['Lower start, so more climbing','Joins Yoshida at the Hon-8th, so the top section is crowded','On the way down, follow the red signs or you will end up on the Yoshida side','Buses run only from Gotemba Station']},
+ {id:'gotemba',name:'Gotemba',pref:'Shizuoka',open:'Jul 10 – Sep 10',up:540,down:225,sig:'#2f9a5b',sigN:'green',n:13411,hut:4,
+  st:[['New 5th',1440],['5.5th',1920],['6th',2590],['7th',3040],['7.5th',3120],['8th',3300],['Summit',3776]],
+  pro:['The quietest trail, with long stretches to yourself','The biggest climb on Fuji','The longest sand-run descent (ōsunabashiri)','Only 30 minutes by bus from Gotemba Station'],
+  con:['About 9 hours up, the longest climb','Few huts, and none between the trailhead teahouse and the New 6th','Exposed gravel: heatstroke in sun, easy to get lost in fog','Last bus down at 17:10; officials advise beginners to go with experienced hikers']},
+ {id:'fujinomiya',name:'Fujinomiya',pref:'Shizuoka',open:'Jul 10 – Sep 10',up:310,down:160,sig:'#2e6fd6',sigN:'blue',n:53218,hut:4,
+  st:[['5th station',2380],['6th',2490],['New 7th',2780],['Old 7th',3010],['8th',3250],['9th',3460],['9.5th',3590],['Summit',3776]],
+  pro:['Shortest route: about 5 hours up from the highest trailhead','Huts at every station from the 6th up','24-hour doctor at the 8th station','Tops out closest to Kengamine, the true high point'],
+  con:['Steep and rocky; you come down the same way','Second busiest, with two-way traffic on narrow sections','High start, so take acclimatising seriously','The 5th station rest house burned in 2021; facilities are temporary']}
+];
+const NM=Object.fromEntries(TR.map(t=>[t.id,t.name])),IDS=TR.map(t=>t.id);
+// [trail, name, station, elevation, price from, price to, note, shared-with]
+const HUTS=[
+ ['yoshida','Unjokaku','Subaru 5th',2305,null,null,'Capsule-style beds at the bus terminal'],
+ ['yoshida','Satogoya','5th',2230,12500,null,'Open all year'],
+ ['yoshida','Satomidaira Seikanso','6th',2325,13000,null,'Only hut at the 6th'],
+ ['yoshida','Hana-goya','7th',2700,10000,12000,'Dearer on Fridays, Saturdays and Obon'],
+ ['yoshida','Hinode-kan','7th',2720,11000,null,''],
+ ['yoshida','Tomoekan (7th)','7th',2740,12000,14000,'Mon–Thu cheapest'],
+ ['yoshida','Kamaiwa-kan','7th',2790,null,null,''],
+ ['yoshida','Fuji Ichikan','7th',2800,null,null,''],
+ ['yoshida','Torii-so','Hon-7th',2900,null,null,''],
+ ['yoshida','Toyo-kan','7th',3000,null,null,'Single rooms ¥15,400–17,600'],
+ ['yoshida','Taishikan','8th',3100,14500,16500,'No alcohol inside'],
+ ['yoshida','Horaikan','8th',3150,14500,16500,'Guide estimate; max 4 per booking'],
+ ['yoshida','Haku-un-so','8th',3200,15400,17600,'240 beds'],
+ ['yoshida','Ganso-muro','8th',3250,13000,15000,'Guide estimate'],
+ ['yoshida','Fujisan Hotel','Hon-8th',3400,12000,14500,'Largest on the 8th',['subashiri']],
+ ['yoshida','Tomoe-kan (Hon-8th)','Hon-8th',3400,null,null,'Books 90 days ahead',['subashiri']],
+ ['yoshida','Goraikokan','8.5th',3450,16000,null,'Closest to the top on this side; books out fast',['subashiri']],
+ ['subashiri','Yoshinoya','Sunabarai 5th',2300,10000,11000,''],
+ ['subashiri','Nagata-sanso','New 6th',2450,9000,null,'2025 price'],
+ ['subashiri','Setokan','Hon-6th',2700,null,null,''],
+ ['subashiri','Taiyokan','7th',2960,null,null,''],
+ ['subashiri','Miharashikan','Hon-7th',3200,11000,null,''],
+ ['subashiri','Edoya (Shita-Edoya)','8th',3350,null,null,'Where the down trails split'],
+ ['subashiri','Kami-Edoya','Hon-8th',3400,12000,14000,'Private rooms from ¥14,000',['yoshida']],
+ ['gotemba','Hanzobo','New 6th',2590,11500,13500,'Tiny: 18 beds'],
+ ['gotemba','Waraji-kan','7.4th',3090,11500,13500,'Saturdays and peak dates are dearer'],
+ ['gotemba','Sunabashirikan','7.5th',3120,10000,null,'Sunrise terrace'],
+ ['gotemba','Akaiwa Hachigo-kan','8th',3300,null,null,'Last hut before the summit'],
+ ['fujinomiya','Unkai-so','New 6th',2490,null,null,''],
+ ['fujinomiya','Houei Lodge','New 6th',2493,10000,null,''],
+ ['fujinomiya','Goraikō-sansō','New 7th',2780,null,null,'Single rooms, room only from ¥11,000'],
+ ['fujinomiya','Yamaguchi-sanso','Old 7th',3010,12000,null,''],
+ ['fujinomiya','Ikeda-kan','8th',3250,13000,14100,'Doctor next door; bookings opened Mar 1'],
+ ['fujinomiya','Mannen-yuki-sanso','9th',3460,13000,14500,''],
+ ['fujinomiya','Munatsuki-sanso','9.5th',3590,12000,null,''],
+ ['fujinomiya','Chōjō Fujikan','Summit',3712,14000,null,'Highest bed in Japan; bookings opened mid-January']
+];
+const HURL={'Mt. Fuji-Miharashi':'http://www.fujisan5.com/','Hana-goya':'http://www2.tbb.t-com.ne.jp/hanagoya/','Hinode-kan':'https://www.hinodekan-fujiyoshida.com/','Tomoekan (7th)':'https://tomoekan.com/','Tomoe-kan (Hon-8th)':'https://tomoekan.com/','Kamaiwa-kan':'https://kamaiwakan.jpn.org/','Fuji Ichikan':'https://www.fuji-ichikan.jp/','Torii-so':'http://toriiso.com/index.html','Goraikokan':'https://www.goraikoukan.jp/','Taiyokan':'http://www.fujisan3776.net/','Miharashikan':'https://fujisan-miharashikan.com/','Edoya (Shita-Edoya)':'https://fujisan-edoya.com/edoya2/','Hanzobo':'http://hanzobo.main.jp/','Waraji-kan':'http://warazikan.main.jp/','Sunabashirikan':'http://www.sunabashirikan.co.jp/','Akaiwa Hachigo-kan':'https://fujisan-akaiwa8go.jp/','Unkai-so':'http://www.unkaiso.com/','Houei Lodge':'https://houeisansou.com/','Goraikō-sansō':'http://www.goraikousansou.com/','Yamaguchi-sanso':'https://fujisan-ganso.jp/','Ikeda-kan':'https://www.fuji8.com/','Mannen-yuki-sanso':'https://mannnennyuki.wixsite.com/mannennyuki','Munatsuki-sanso':'https://munatsuki.com/ja/','Chōjō Fujikan':'https://fujisanchou.com/'};
+const TURL={yoshida:'https://www.fujisan-climb.jp/en/modelplan-yoshida/',subashiri:'https://www.fujisan-climb.jp/en/modelplan-subashiri/',gotemba:'https://www.fujisan-climb.jp/en/modelplan-gotemba/',fujinomiya:'https://www.fujisan-climb.jp/en/modelplan-fujinomiya/'};
+const GQ={yoshida:'Fuji Subaru Line 5th Station',subashiri:'Subashiri Trail 5th Station Mt Fuji',gotemba:'Gotemba Trail New 5th Station Mt Fuji',fujinomiya:'Fujinomiya Trail 5th Station Mt Fuji'};
+const gmap=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const PH={"y6": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Mt._Fuji_5th-6th.jpg/960px-Mt._Fuji_5th-6th.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mt._Fuji_5th-6th.jpg", "by": "Flittergreeze", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Leaving the 5th station, toward the tree line"}, "kamaiwa": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/%E9%8E%8C%E5%B2%A9%E9%A4%A8_2018_%2844170040001%29.jpg/960px-%E9%8E%8C%E5%B2%A9%E9%A4%A8_2018_%2844170040001%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:鎌岩館_2018_(44170040001).jpg", "by": "Fabio Achilli", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Kamaiwa-kan, one of the 7th station huts, at 2,790 m"}, "y85": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/%E3%81%93%E3%81%93%E3%81%AF%E5%85%AB%E5%90%88%E4%BA%94%E5%8B%BA_%2836517258952%29.jpg/960px-%E3%81%93%E3%81%93%E3%81%AF%E5%85%AB%E5%90%88%E4%BA%94%E5%8B%BA_%2836517258952%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:ここは八合五勺_(36517258952).jpg", "by": "Emily Jiang", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "\"You are at the 8.5th station\": the last huts before the top"}, "kusushi": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Kusushi-jinja_%28Sengen-taisha%29.JPG/960px-Kusushi-jinja_%28Sengen-taisha%29.JPG", "page": "https://commons.wikimedia.org/wiki/File:Kusushi-jinja_(Sengen-taisha).JPG", "by": "Saigen Jiro", "lic": "CC0", "licurl": "https://creativecommons.org/publicdomain/zero/1.0/", "cap": "Kusushi shrine, where the Yoshida and Subashiri trails reach the rim"}, "komainu": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Komainu_welcoming_climbers_to_the_top_of_Mt._Fuji_%286156033148%29.jpg/960px-Komainu_welcoming_climbers_to_the_top_of_Mt._Fuji_%286156033148%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Komainu_welcoming_climbers_to_the_top_of_Mt._Fuji_(6156033148).jpg", "by": "Maarten Heerlien", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Guardian lions and a torii gate on the final steps"}, "ydesc": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Mt._Fuji_descent.jpg/960px-Mt._Fuji_descent.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mt._Fuji_descent.jpg", "by": "Flittergreeze", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The separate descent trail, shortly after sunrise"}, "s5": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Mount_Fuji_2010-6-5.jpg/960px-Mount_Fuji_2010-6-5.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_2010-6-5.jpg", "by": "Shift", "lic": "CC BY-SA 3.0", "licurl": "https://creativecommons.org/licenses/by-sa/3.0/", "cap": "The summit from the Subashiri 5th station at dawn"}, "nagata": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/%E9%95%B7%E7%94%B0%E5%B1%B1%E8%8D%98_-_panoramio.jpg/960px-%E9%95%B7%E7%94%B0%E5%B1%B1%E8%8D%98_-_panoramio.jpg", "page": "https://commons.wikimedia.org/wiki/File:長田山荘_-_panoramio.jpg", "by": "米田賢一", "lic": "CC BY 3.0", "licurl": "https://creativecommons.org/licenses/by/3.0/", "cap": "Nagata-sanso at the New 6th station"}, "setokan": {"src": "https://upload.wikimedia.org/wikipedia/commons/3/3f/%E9%A0%88%E8%B5%B0%E5%8F%A3_%E7%80%AC%E6%88%B8%E9%A4%A8_Jul_27%2C_2012.jpg", "page": "https://commons.wikimedia.org/wiki/File:須走口_瀬戸館_Jul_27,_2012.jpg", "by": "yamauchi", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Setokan hut at the Hon-6th station"}, "g5": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/From_Mount_Fuji_%282961118619%29.jpg/960px-From_Mount_Fuji_%282961118619%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:From_Mount_Fuji_(2961118619).jpg", "by": "hoge asdf", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Looking out from the Gotemba New 5th station"}, "g6": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Mount_Hoei_from_Kudari_6th_Station.jpg/960px-Mount_Hoei_from_Kudari_6th_Station.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mount_Hoei_from_Kudari_6th_Station.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Mount Hōei from the 6th station area"}, "gakaiwa": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Gotemba_Root_and_Akaiwahachigokan.jpg/960px-Gotemba_Root_and_Akaiwahachigokan.jpg", "page": "https://commons.wikimedia.org/wiki/File:Gotemba_Root_and_Akaiwahachigokan.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The trail up to Akaiwa Hachigo-kan, the last hut"}, "ginmei": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Ginmeisui_of_Okumiya_%28Sengen-taisha%29.jpg/960px-Ginmeisui_of_Okumiya_%28Sengen-taisha%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Ginmeisui_of_Okumiya_(Sengen-taisha).jpg", "by": "Alpsdake", "lic": "CC0", "licurl": "https://creativecommons.org/publicdomain/zero/1.0/", "cap": "Ginmeisui, at the top of the Gotemba trail"}, "hoei1": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/1st_Hoei_Crater.jpg/960px-1st_Hoei_Crater.jpg", "page": "https://commons.wikimedia.org/wiki/File:1st_Hoei_Crater.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The Hōei crater, a short detour from the 6th station"}, "fstart": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Fujinomiya_starting_point_of_a_Fujisan_ascent.jpg/960px-Fujinomiya_starting_point_of_a_Fujisan_ascent.jpg", "page": "https://commons.wikimedia.org/wiki/File:Fujinomiya_starting_point_of_a_Fujisan_ascent.jpg", "by": "Drivephotographer", "lic": "CC0", "licurl": "https://creativecommons.org/publicdomain/zero/1.0/", "cap": "The trailhead at the Fujinomiya 5th station"}, "f8": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/%E5%AF%8C%E5%A3%AB%E5%B1%B1%E8%A1%9B%E7%94%9F%E3%82%BB%E3%83%B3%E3%82%BF%E3%83%BC%E4%B8%8B_-_panoramio.jpg/960px-%E5%AF%8C%E5%A3%AB%E5%B1%B1%E8%A1%9B%E7%94%9F%E3%82%BB%E3%83%B3%E3%82%BF%E3%83%BC%E4%B8%8B_-_panoramio.jpg", "page": "https://commons.wikimedia.org/wiki/File:富士山衛生センター下_-_panoramio.jpg", "by": "柳田亮", "lic": "CC BY-SA 3.0", "licurl": "https://creativecommons.org/licenses/by-sa/3.0/", "cap": "Below the 8th station first-aid centre"}, "f9": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Fuji661.jpg/960px-Fuji661.jpg", "page": "https://commons.wikimedia.org/wiki/File:Fuji661.jpg", "by": "Nicky Pallas", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "A vending machine at Mannen-yuki-sanso, 9th station"}, "okumiya": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Okumiya_%28Sengen-taisha%29.JPG/960px-Okumiya_%28Sengen-taisha%29.JPG", "page": "https://commons.wikimedia.org/wiki/File:Okumiya_(Sengen-taisha).JPG", "by": "Saigen Jiro", "lic": "CC0", "licurl": "https://creativecommons.org/publicdomain/zero/1.0/", "cap": "Okumiya shrine, at the top of the Fujinomiya trail"}, "kenga": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/%E6%97%A5%E6%9C%AC%E6%9C%80%E9%AB%98%E5%B3%B0_%E5%AF%8C%E5%A3%AB%E5%B1%B1_%E5%89%A3%E3%83%B6%E5%B3%B0.jpeg/960px-%E6%97%A5%E6%9C%AC%E6%9C%80%E9%AB%98%E5%B3%B0_%E5%AF%8C%E5%A3%AB%E5%B1%B1_%E5%89%A3%E3%83%B6%E5%B3%B0.jpeg", "page": "https://commons.wikimedia.org/wiki/File:日本最高峰_富士山_剣ヶ峰.jpeg", "by": "rockisdead1979", "lic": "CC BY-SA 3.0", "licurl": "https://creativecommons.org/licenses/by-sa/3.0/", "cap": "Kengamine, 3,776 m: the highest point in Japan"},"yo3": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Yoshida_Trail%2C_Mount_Fuji_%2830303294218%29.jpg/960px-Yoshida_Trail%2C_Mount_Fuji_%2830303294218%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Yoshida_Trail,_Mount_Fuji_(30303294218).jpg", "by": "Fabio Achilli", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "The lower Yoshida trail: wide gravel paths and scrub"}, "yo4": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Yoshida_Trail%2C_Mount_Fuji_%2843452221484%29.jpg/960px-Yoshida_Trail%2C_Mount_Fuji_%2843452221484%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Yoshida_Trail,_Mount_Fuji_(43452221484).jpg", "by": "Fabio Achilli", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Zig-zags with railings above the 6th station"}, "yo5": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Yoshida_Trail%2C_Mount_Fuji_%2844170160931%29.jpg/960px-Yoshida_Trail%2C_Mount_Fuji_%2844170160931%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Yoshida_Trail,_Mount_Fuji_(44170160931).jpg", "by": "Fabio Achilli", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Rocky steps and signposts around the 7th station"}, "su3": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/%E4%B8%83%E5%90%88%E7%9B%AE_200m_%E9%A0%88%E8%B5%B0%E3%83%AB%E3%83%BC%E3%83%88_%284920031822%29.jpg/960px-%E4%B8%83%E5%90%88%E7%9B%AE_200m_%E9%A0%88%E8%B5%B0%E3%83%AB%E3%83%BC%E3%83%88_%284920031822%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:七合目_200m_須走ルート_(4920031822).jpg", "by": "Masahiko Satoh", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "\"7th station, 200 m\": red Subashiri signs mark the way"}, "su4": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Forest_in_Mt.Fuji_05.jpg/960px-Forest_in_Mt.Fuji_05.jpg", "page": "https://commons.wikimedia.org/wiki/File:Forest_in_Mt.Fuji_05.jpg", "by": "Σ64", "lic": "CC BY 3.0", "licurl": "https://creativecommons.org/licenses/by/3.0/", "cap": "Forest on Fuji's lower slopes, like the start of the Subashiri trail"}, "go3": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Second_Crater_of_Hoei.jpg/960px-Second_Crater_of_Hoei.jpg", "page": "https://commons.wikimedia.org/wiki/File:Second_Crater_of_Hoei.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The Hōei crater beside the Gotemba trail"}, "fu3": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Mount_Fuji_from_Fujinomiyaguchi_s2.jpg/960px-Mount_Fuji_from_Fujinomiyaguchi_s2.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_from_Fujinomiyaguchi_s2.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The summit from the Fujinomiya trailhead"}, "fu4": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Fuji_City_at_night_from_Mount_Fuji.jpg/960px-Fuji_City_at_night_from_Mount_Fuji.jpg", "page": "https://commons.wikimedia.org/wiki/File:Fuji_City_at_night_from_Mount_Fuji.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Night view down to Fuji City and Suruga Bay from the trail"}, "sun2": {"src": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/MtFujiSummitSunrise.jpg/960px-MtFujiSummitSunrise.jpg", "page": "https://commons.wikimedia.org/wiki/File:MtFujiSummitSunrise.jpg", "by": "Mark Grant", "lic": "Public domain", "licurl": "https://en.wikipedia.org/wiki/Public_domain", "cap": "Sunrise between cloud layers near the summit"},"yo1": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Climbers_and_mountain_huts_on_Yoshida_Route.jpg/960px-Climbers_and_mountain_huts_on_Yoshida_Route.jpg", "page": "https://commons.wikimedia.org/wiki/File:Climbers_and_mountain_huts_on_Yoshida_Route.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Huts stacked up the slope on the Yoshida trail"}, "yo2": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Mt._Fuji_Yoshida_Trail_Jun_21_621am.jpg/960px-Mt._Fuji_Yoshida_Trail_Jun_21_621am.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mt._Fuji_Yoshida_Trail_Jun_21_621am.jpg", "by": "Photos of Japan", "lic": "CC0", "licurl": "https://creativecommons.org/publicdomain/zero/1.0/", "cap": "Heading down the Yoshida trail, above the clouds"}, "su1": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Mt._Fuji_%28Subashiri_Route%29_-_panoramio.jpg/960px-Mt._Fuji_%28Subashiri_Route%29_-_panoramio.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mt._Fuji_(Subashiri_Route)_-_panoramio.jpg", "by": "Naoki ISOBE", "lic": "CC BY 3.0", "licurl": "https://creativecommons.org/licenses/by/3.0/", "cap": "Misty forest on the lower Subashiri trail"}, "su2": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Mt.Fuji_from_Subashiri_Trail_01.jpg/960px-Mt.Fuji_from_Subashiri_Trail_01.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mt.Fuji_from_Subashiri_Trail_01.jpg", "by": "Σ64", "lic": "CC BY 3.0", "licurl": "https://creativecommons.org/licenses/by/3.0/", "cap": "The upper slopes seen from the Subashiri trail"}, "go1": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Mount_Fuji_from_Osunabashiri.jpg/960px-Mount_Fuji_from_Osunabashiri.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_from_Osunabashiri.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The summit from the Ōsunabashiri sand run"}, "go2": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Landscape_viewed_from_the_upper_Gotemba_trails_on_the_Mt.Fuji%2C_Japan.jpg/960px-Landscape_viewed_from_the_upper_Gotemba_trails_on_the_Mt.Fuji%2C_Japan.jpg", "page": "https://commons.wikimedia.org/wiki/File:Landscape_viewed_from_the_upper_Gotemba_trails_on_the_Mt.Fuji,_Japan.jpg", "by": "WorldContributor", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Looking out from the upper Gotemba trail"}, "fu1": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Fujinomiya_Trail_5th_Station%2C_Mount_Fuji_-_Oct_22%2C_2026.jpg/960px-Fujinomiya_Trail_5th_Station%2C_Mount_Fuji_-_Oct_22%2C_2026.jpg", "page": "https://commons.wikimedia.org/wiki/File:Fujinomiya_Trail_5th_Station,_Mount_Fuji_-_Oct_22,_2026.jpg", "by": "Ryo FUKAsawa", "lic": "CC BY 4.0", "licurl": "https://creativecommons.org/licenses/by/4.0/", "cap": "The Fujinomiya 5th station sign, 2,400 m"}, "fu2": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Fujinomiya_Route_of_Mount_Fuji_in_2024.jpg/960px-Fujinomiya_Route_of_Mount_Fuji_in_2024.jpg", "page": "https://commons.wikimedia.org/wiki/File:Fujinomiya_Route_of_Mount_Fuji_in_2024.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "The steep, rocky Fujinomiya route"}, "taishi": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Taishikan%2C_Yoshida_Trail%2C_Mount_Fuji_%2829232997087%29.jpg/960px-Taishikan%2C_Yoshida_Trail%2C_Mount_Fuji_%2829232997087%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Taishikan,_Yoshida_Trail,_Mount_Fuji_(29232997087).jpg", "by": "Fabio Achilli", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Taishikan, Yoshida 8th station"}, "kamiedo": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/%E8%83%B8%E7%AA%81%E6%B1%9F%E6%88%B8%E5%B1%8B%2C_%E5%AF%8C%E5%A3%AB%E5%B1%B1%E7%99%BB%E5%B1%B1%28%E5%90%89%E7%94%B0%E3%83%AB%E3%83%BC%E3%83%88%29_Climb_Mt.Fuji%28Yoshida_Trail%29.jpg/960px-%E8%83%B8%E7%AA%81%E6%B1%9F%E6%88%B8%E5%B1%8B%2C_%E5%AF%8C%E5%A3%AB%E5%B1%B1%E7%99%BB%E5%B1%B1%28%E5%90%89%E7%94%B0%E3%83%AB%E3%83%BC%E3%83%88%29_Climb_Mt.Fuji%28Yoshida_Trail%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:胸突江戸屋,_富士山登山(吉田ルート)_Climb_Mt.Fuji(Yoshida_Trail).jpg", "by": "Hajime NAKANO", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Kami-Edoya at night, as climbers set off for the summit"}, "waraji": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Warajikan_%28Gotemba_Route%29.jpg/960px-Warajikan_%28Gotemba_Route%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Warajikan_(Gotemba_Route).jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Waraji-kan on the Gotemba trail"}, "akaiwa": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Akaiwahachigokan.jpg/960px-Akaiwahachigokan.jpg", "page": "https://commons.wikimedia.org/wiki/File:Akaiwahachigokan.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Akaiwa Hachigo-kan on the Gotemba trail"}, "mihara": {"src": "https://upload.wikimedia.org/wikipedia/commons/4/49/%E5%AF%8C%E5%A3%AB%E5%B1%B1_%E9%A0%88%E8%B5%B0%E5%8F%A3_%E6%9C%AC%E4%B8%83%E5%90%88%E7%9B%AE_%E8%A6%8B%E6%99%B4%E9%A4%A8_Jul_27%2C_2012.jpg", "page": "https://commons.wikimedia.org/wiki/File:富士山_須走口_本七合目_見晴館_Jul_27,_2012.jpg", "by": "yamauchi", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "Miharashikan, Subashiri Hon-7th, 3,200 m"}, "sunaba": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Mount_Fuji_from_Sunabashirikan.jpg/960px-Mount_Fuji_from_Sunabashirikan.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_from_Sunabashirikan.jpg", "by": "Alpsdake", "lic": "CC BY-SA 4.0", "licurl": "https://creativecommons.org/licenses/by-sa/4.0/", "cap": "Sunabashirikan, with the summit behind"}, "unjo": {"src": "https://upload.wikimedia.org/wikipedia/commons/2/24/Unjokaku%2C_Mount_Fuji_5th_Station_-_Jul_20%2C_2008.jpg", "page": "https://commons.wikimedia.org/wiki/File:Unjokaku,_Mount_Fuji_5th_Station_-_Jul_20,_2008.jpg", "by": "chripell", "lic": "CC BY-SA 2.0", "licurl": "https://creativecommons.org/licenses/by-sa/2.0/", "cap": "Unjokaku at the Subaru Line 5th station"}, "sunrise": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Mt._Fuji_sunrise_Sep_2_502am.jpg/960px-Mt._Fuji_sunrise_Sep_2_502am.jpg", "page": "https://commons.wikimedia.org/wiki/File:Mt._Fuji_sunrise_Sep_2_502am.jpg", "by": "Photos of Japan", "lic": "CC0", "licurl": "https://creativecommons.org/publicdomain/zero/1.0/", "cap": "Sunrise from the summit (goraikō)"}, "crater": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Summit_crater_of_Mount_Fuji_-_July_2010.jpg/960px-Summit_crater_of_Mount_Fuji_-_July_2010.jpg", "page": "https://commons.wikimedia.org/wiki/File:Summit_crater_of_Mount_Fuji_-_July_2010.jpg", "by": "Shift", "lic": "CC BY-SA 3.0", "licurl": "https://creativecommons.org/licenses/by-sa/3.0/", "cap": "The summit crater, with snow in late July"}, "subaru5": {"src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Fuji_Subaru_Line_5th_Station%2C_Mount_Fuji_%2842361757730%29.jpg/960px-Fuji_Subaru_Line_5th_Station%2C_Mount_Fuji_%2842361757730%29.jpg", "page": "https://commons.wikimedia.org/wiki/File:Fuji_Subaru_Line_5th_Station,_Mount_Fuji_(42361757730).jpg", "by": "Fabio Achilli", "lic": "CC BY 2.0", "licurl": "https://creativecommons.org/licenses/by/2.0/", "cap": "The busy Subaru Line 5th station, where the Yoshida trail starts"}};
+const HPH={'Taishikan':'taishi','Kami-Edoya':'kamiedo','Waraji-kan':'waraji','Akaiwa Hachigo-kan':'akaiwa','Miharashikan':'mihara','Sunabashirikan':'sunaba','Unjokaku':'unjo'};
+const TPH={yoshida:['subaru5','yo3','yo4','yo5','yo1','yo2'],subashiri:['su4','su1','su3','su2'],gotemba:['go1','go3','go2'],fujinomiya:['fu1','fu3','fu2','fu4']};
+const VIDS={fujinomiya:[['vrqgjdwwxAY','Climbing the Fujinomiya trail, in 3 minutes'],['zRi0smJryQo','Coming down the Fujinomiya trail, in 3 minutes']]};
+const WALK={"yoshida": [["5th station", "Fuji Subaru Line", 2305, "subaru5"], ["Toward the 6th", "Scrub and gravel", 2340, "y6"], ["6th station", "Zig-zags begin", 2390, "yo4"], ["7th station", "Huts and rock", 2790, "kamaiwa"], ["Upper 7th", "Rocky steps", 2900, "yo5"], ["8th station", "Busy hut cluster", 3100, "taishi"], ["Hon-8th to 8.5th", "Last huts", 3450, "y85"], ["Final steps", "Torii gate", 3690, "komainu"], ["Top of the trail", "Kusushi shrine", 3710, "kusushi"], ["Crater rim", "Optional walk", 3776, "crater"], ["Descent", "Separate trail", null, "ydesc"]], "subashiri": [["5th station", "Trailhead", 1970, "s5"], ["Forest", "Lower slopes", 2200, "su4"], ["New 6th station", "Nagata-sanso", 2450, "nagata"], ["Hon-6th station", "Setokan", 2700, "setokan"], ["Toward the 7th", "Red signs", 2850, "su3"], ["Hon-7th station", "Miharashikan", 3200, "mihara"], ["Hon-8th", "Joins Yoshida", 3400, "kamiedo"], ["Top of the trail", "Kusushi shrine", 3710, "kusushi"], ["Descent", "Sand run", null, "su2"]], "gotemba": [["New 5th station", "Trailhead", 1440, "g5"], ["Ōsunabashiri", "Wide sand slope", 1900, "go1"], ["6th station", "Mount Hōei", 2590, "g6"], ["Hōei crater", "Side view", 2700, "go3"], ["7.4th station", "Waraji-kan", 3090, "waraji"], ["7.5th station", "Sunabashirikan", 3120, "sunaba"], ["7.9th station", "Akaiwa Hachigo-kan", 3300, "gakaiwa"], ["Upper slopes", "Exposed", 3500, "go2"], ["Top of the trail", "Ginmeisui", 3720, "ginmei"]], "fujinomiya": [["5th station", "Trailhead", 2380, "fstart"], ["6th station", "Hōei crater detour", 2490, "hoei1"], ["New 7th station", "Goraikō-sansō", 2780, null], ["Toward the 8th", "Steep and rocky", 3000, "fu2"], ["8th station", "First-aid centre", 3250, "f8"], ["9th station", "Mannen-yuki-sanso", 3460, "f9"], ["Top of the trail", "Okumiya shrine", 3712, "okumiya"], ["Kengamine", "3,776 m", 3776, "kenga"], ["Night view", "From the trail", null, "fu4"]]};
+function walkHTML(id){const T=TR.find(t=>t.id===id),W=WALK[id]||[];
+ return `<div class="walkh"><h3 class="sub" style="font-size:20px;margin:0">Walk the trail, section by section</h3><div class="wnav"><button type="button" class="wb" data-w="-1" aria-label="Previous section">‹</button><button type="button" class="wb" data-w="1" aria-label="Next section">›</button></div></div>
+ <div class="walk" id="walk" tabindex="0" aria-label="Sections of the ${T.name} trail">${W.map((w,i)=>{const x=PH[w[3]],t=w[2]==null?null:Math.min(tAt(T,w[2]),T.up);
+  return `<article class="wc"><div class="wth">${x?`<img src="${x.src}" alt="${x.cap}" loading="lazy" referrerpolicy="no-referrer">`:''}<span class="wn">${i+1}</span><span class="wt">${w[2]==null?'On the way down':(t<1?'Start':'+'+dur(t))+' · '+w[2].toLocaleString()+' m'}</span></div><div class="wtx"><b>${w[0]}</b><span>${w[1]}</span><p>${x?x.cap:'No free photo of this section yet.'}</p>${x?`<small><a href="${x.page}">Photo: ${x.by}</a>, <a href="${x.licurl}">${x.lic}</a></small>`:''}</div></article>`}).join('')}</div>`}
+function videos(id){const T=TR.find(t=>t.id===id),q=encodeURIComponent('Mt Fuji '+T.name+' trail climb');
+ return `<h3 class="sub" style="font-size:20px">Watch the trail</h3><div class="vids">${(VIDS[id]||[]).map(v=>`<a class="vid" href="https://www.youtube.com/watch?v=${v[0]}"><span class="vth"><img src="https://i.ytimg.com/vi/${v[0]}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><i aria-hidden="true"></i></span><b>${v[1]}</b><small>Official video by Fujinomiya City · YouTube</small></a>`).join('')}<a class="vid more" href="https://www.youtube.com/results?search_query=${q}"><span class="vth"><i aria-hidden="true"></i></span><b>More ${T.name} trail videos</b><small>Climbers' own videos on YouTube. Unofficial, so check dates and rules.</small></a></div>`}
+function photo(k,cls){const x=PH[k];if(!x)return '';return `<figure class="ph ${cls||''}"><img src="${x.src}" alt="${x.cap}" loading="lazy" referrerpolicy="no-referrer"><figcaption>${cls==='mini'?'':x.cap+' · '}<a href="${x.page}">Photo: ${x.by}</a>, <a href="${x.licurl}">${x.lic}</a></figcaption></figure>`}
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.closest('.wth')){t.remove();document.body.classList.add('nophotos');return}if(t&&t.tagName==='IMG'&&t.closest('.vth')){t.remove();return}if(t&&t.tagName==='IMG'){const f=t.closest('.ph');if(f){f.remove();document.body.classList.add('nophotos')}}},true);
+const PRIV=new Set(['Satomidaira Seikanso','Toyo-kan','Kami-Edoya','Goraikō-sansō','Ikeda-kan','Munatsuki-sanso']);
+const TRV={
+ yoshida:{tokyo:[9600,10600,'Direct highway bus from Busta Shinjuku to the Fuji Subaru Line 5th Station: about 2 h 35 min, ¥4,800 one way (¥5,800 overnight). Seats must be reserved.'],lakes:[3400,3400,'Mountain bus from Kawaguchiko Station: about 55 min, ¥3,400 round trip.'],gotemba:[6900,6900,'Bus from Gotemba to Kawaguchiko (¥1,750), then the mountain bus (¥3,400 round trip).'],west:[8400,8400,'Shinkansen to Mishima, bus to Kawaguchiko (¥2,500), then the mountain bus (¥3,400 round trip).',1],last:'Last bus down: 18:45 to Kawaguchiko, 17:00 to Shinjuku.',book:'the Shinjuku highway bus'},
+ subashiri:{tokyo:[5700,6100,'Highway bus from Busta Shinjuku to Gotemba (about 1 h 45 min, around ¥1,600–1,800), then the mountain bus: 60 min, ¥2,500 round trip.'],lakes:[6000,6000,'Bus from Kawaguchiko to Gotemba (¥1,750), then the mountain bus (¥2,500 round trip).'],gotemba:[2500,2500,'Mountain bus from Gotemba Station: 60 min, ¥2,500 round trip.'],west:[4780,4780,'Shinkansen to Mishima, bus to Gotemba (¥1,140), then the mountain bus (¥2,500 round trip).',1],last:'Last bus down: 19:00 to Gotemba (20:00 on weekends).',book:'the Shinjuku–Gotemba highway bus'},
+ gotemba:{tokyo:[5500,5900,'Highway bus from Busta Shinjuku to Gotemba (around ¥1,600–1,800), then the mountain bus: 30 min, ¥2,300 round trip.'],lakes:[5800,5800,'Bus from Kawaguchiko to Gotemba (¥1,750), then the mountain bus (¥2,300 round trip).'],gotemba:[2300,2300,'Mountain bus from Gotemba Station: 30 min, ¥2,300 round trip.'],west:[4580,4580,'Shinkansen to Mishima, bus to Gotemba (¥1,140), then the mountain bus (¥2,300 round trip).',1],last:'Last bus down: 17:10. This is early, so plan your descent around it.',book:'the Shinjuku–Gotemba highway bus'},
+ fujinomiya:{tokyo:[12700,16000,'Shinkansen to Mishima (about ¥4,500 each way), then the Fugaku Liner bus: 90 min, ¥3,500 one way, seats reserved. It is cheaper but slower via the Gotemba bus.'],lakes:[12000,12000,'Bus from Kawaguchiko to Mishima (¥2,500), then the Fugaku Liner (¥3,500). Both are one-way fares.'],gotemba:[9280,9280,'Bus from Gotemba to Mishima (¥1,140), then the Fugaku Liner (¥3,500). Both are one-way fares.'],west:[4000,4000,'Shinkansen to Shin-Fuji, then the mountain bus: about 2 h, ¥4,000 round trip.',1],last:'Last bus down: 17:05 to Mishima, 15:00 to Fujinomiya Station (18:30 on some days).',book:'the Mishima Fugaku Liner bus'}
+};
+const Q=[
+ {id:'from',q:'Where will you travel from?',o:[['tokyo','Tokyo',[3,2,2,0]],['lakes','Kawaguchiko / Fuji Five Lakes',[4,1,1,-1]],['gotemba','Gotemba or Hakone',[1,3,3,1]],['west','Osaka, Kyoto or Nagoya',[0,1,2,4]]]},
+ {id:'exp',q:'How much hiking have you done?',o:[['first','This is my first big mountain',[3,1,-3,1]],['regular','I hike regularly',[1,2,0,2]],['expert','I have climbed 3,000 m peaks',[0,2,3,1]]]},
+ {id:'style',q:'How do you want to climb?',h:'Most people sleep in a hut and see the sunrise.',o:[['hut','Overnight in a hut, sunrise at the top',[3,1,-1,1]],['day','In one day, no sunrise',[1,0,-2,3]]]},
+ {id:'who',q:'Who is coming?',o:[['friends','Just me or fit friends',[0,1,1,0]],['family','Kids, older parents or slower walkers',[3,0,-3,1]]]},
+ {id:'crowd',q:'How do you feel about crowds?',o:[['fine','Fine, if there are more facilities',[2,0,-1,1]],['quiet','I would prefer quieter',[-1,3,1,1]],['alone','I want solitude',[-2,1,4,0]]]},
+ {id:'want',q:'What matters most to you?',o:[['short','The shortest climb',[1,0,-3,4]],['easy','Huts, toilets and easy navigation',[4,1,-2,1]],['scene','Forest, views and fewer people',[0,3,2,0]],['sand','A fun sand-run descent',[0,3,3,0]]]},
+ {id:'when',q:'Which dates do you want to avoid?',h:'Golden Week (late April to early May) is outside the season, so it never clashes.',o:[['weekday','Weekends and holiday peaks (quietest)',[1,0,0,0]],['weekend','Only holiday peaks such as Obon',[-1,1,1,0]],['any','Nothing, any day works',[-2,1,1,0]]]},
+ {id:'budget',q:'What is your budget like?',o:[['tight','Keep it cheap',[0,1,1,-1]],['mid','Mid-range',[0,0,0,0]],['comfy','Comfort first',[1,0,-1,0]]]}
+];
+const RS={
+ from:{tokyo:{yoshida:'A direct bus runs from Shinjuku to the trailhead in about 2½ hours.',subashiri:'Easy from Tokyo: a highway bus to Gotemba, then the mountain bus.',gotemba:'A highway bus to Gotemba, then a 30-minute mountain bus.'},lakes:{yoshida:'The mountain bus from Kawaguchiko gets you to the trailhead in under an hour.'},gotemba:{subashiri:'The mountain bus goes straight from Gotemba Station.',gotemba:'The trailhead is 30 minutes from Gotemba Station.'},west:{fujinomiya:'Closest trail to the Shinkansen: buses from Shin-Fuji or Mishima.',gotemba:'You can reach Gotemba by bus from Mishima on the Shinkansen line.'}},
+ exp:{first:{yoshida:'Clear signs, the most huts and first-aid posts: the most forgiving first climb.'},regular:{subashiri:'A steady, varied climb that suits a regular hiker.',fujinomiya:'Short but steep and rocky, which suits a regular hiker.'},expert:{gotemba:'The biggest climb on the mountain, with about 2,300 m of ascent.',subashiri:'Long enough to feel like a real mountain, without Gotemba\'s emptiness.'}},
+ style:{hut:{yoshida:'More than a dozen huts sit between the 7th and 8th stations, so it is easiest to find a bed.'},day:{fujinomiya:'The shortest round trip of the four trails, so it is the most realistic in one day.'}},
+ who:{family:{yoshida:'There are plenty of places to rest, buy water and get help if someone struggles.'}},
+ crowd:{quiet:{subashiri:'It is quiet below the 8th station, where it merges with Yoshida.'},alone:{gotemba:'This is the emptiest trail on Fuji.'}},
+ want:{short:{fujinomiya:'About 5 hours up: the shortest climb, from the highest trailhead.'},easy:{yoshida:'It has the most huts, shops and toilets on the mountain.'},scene:{subashiri:'It starts in forest and has the best sunrise views from the trail.'},sand:{subashiri:'The sunabashiri sand run is a fast, fun way down.',gotemba:'The ōsunabashiri is the longest sand run on Fuji.'}},
+ when:{weekend:{subashiri:'Weekends make Yoshida queue near the top; Subashiri is calmer until the 8th station.'},any:{gotemba:'Even on peak days such as Obon, Gotemba stays the quietest.'}}
+};
+const SUN=[[[7,1],266,1142],[[8,1],286,1127],[[8,15],297,1110],[[9,1],309,1086],[[9,10],315,1074]];
+const PEAK={'2027-07-17':'Marine Day weekend','2027-07-18':'Marine Day weekend','2027-07-19':'Marine Day','2027-08-11':'Mountain Day','2027-08-13':'Obon','2027-08-14':'Obon','2027-08-15':'Obon','2027-08-16':'Obon'};
+const PACK=[
+ ['Must bring',[['Headlamp + spare batteries','For the pre-dawn push'],['Rain jacket and rain pants','Separate pieces, not a poncho'],['Warm layer','Fleece or light down for the summit'],['Gloves and a warm hat','Wind at dawn is bitter'],['Hiking boots','Ankle support for the gravel descent'],['Water, 1.5–2 L','Huts sell more, at mountain prices'],['Snacks','Easy calories, some salty'],['Cash, including coins','Huts are mostly cash; toilets cost ¥200–300'],['Permit QR and hut booking','Plus ID'],['Phone + power bank','Cold drains batteries fast']]],
+ ['Strongly advised',[['Trekking poles','Saves knees on the way down'],['Gaiters','Keep volcanic gravel out of boots'],['Sunscreen and sunglasses','UV is strong above the clouds'],['Buff or dust mask','Descent trails are dusty'],['Trash bag','No bins on the mountain'],['Small first-aid kit','Plasters, painkillers, blister pads']]],
+ ['Nice to have',[['Earplugs and eye mask','Huts are crowded dormitories'],['Hand warmers','For the sunrise wait'],['Spare socks','Dry feet for the descent']]]
+];
+// ================= state =================
+const DEF={step:'start',n:2,from:'tokyo',exp:'first',style:'hut',who:'friends',crowd:'fine',want:'easy',when:'weekday',budget:'mid',trail:null,date:'2027-07-21',hut:null,start:'12:30',pace:'1',crater:false,xpre:false,xgear:false,hs:'elev',hp:false,checks:{},pack:{}};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const v=JSON.parse(localStorage.getItem('fuji-v2')||'null');if(v)Object.assign(S,v)}catch(e){}
+if(!['hut','day'].includes(S.style))S.style='hut';
+const save=()=>{try{localStorage.setItem('fuji-v2',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const STEPS=[['start','Start'],['you','About you'],['trail','Trail'],['stay','Date & hut'],['plan','Your plan'],['book','Book & pack']];
+// ================= helpers =================
+function yen(a,b){return '¥'+a.toLocaleString()+(b&&b!==a?'–'+b.toLocaleString():'')}
+const hm=m=>{m=Math.round(m);const d=((m%1440)+1440)%1440;return String(Math.floor(d/60)).padStart(2,'0')+':'+String(d%60).padStart(2,'0')};
+const dur=m=>{m=Math.round(m);if(m<60)return m+'m';return Math.floor(m/60)+'h'+(m%60?' '+String(m%60).padStart(2,'0')+'m':'')};
+const fmtT=m=>hm(m)+(m>=1440?'<sup>+1</sup>':'');
+const p2=n=>String(n).padStart(2,'0');
+const niceDate=v=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})};
+const T_=()=>TR.find(t=>t.id===trailId());
+function scores(){const s=[0,0,0,0];let mx=0;if(S.n>=5){s[0]+=1;s[2]-=2}
+ Q.forEach(q=>{const o=q.o.find(o=>o[0]===S[q.id])||q.o[0];o[2].forEach((v,i)=>s[i]+=v);mx+=Math.max(...q.o.flatMap(o=>o[2]))});
+ return IDS.map((id,i)=>({id,sc:s[i],pct:Math.max(5,Math.min(99,Math.round(s[i]/mx*100)))})).sort((a,b)=>b.sc-a.sc)}
+const best=()=>scores()[0].id;
+const trailId=()=>S.trail||best();
+function cum(T,p){const w=[0];for(let i=1;i<T.st.length;i++){const g=T.st[i][1]-T.st[i-1][1],mid=(T.st[i][1]+T.st[i-1][1])/2;w.push(w[i-1]+g*(1+Math.max(0,mid-2000)/2500))}const tot=w[w.length-1];return w.map(x=>x/tot*T.up*p)}
+function tAt(T,e){const c=cum(T,1);for(let i=1;i<T.st.length;i++){const a=T.st[i-1][1],b=T.st[i][1];if(e<=b)return c[i-1]+(c[i]-c[i-1])*Math.max(0,(e-a)/(b-a))}return c[c.length-1]}
+function hutsOn(id){return HUTS.filter(h=>h[0]===id||(h[7]||[]).includes(id)).slice().sort((a,b)=>a[3]-b[3])}
+function hutFor(T){const L=hutsOn(T.id);let H=L.find(h=>h[1]===S.hut);if(!H){const tg=T.st[T.hut][1];H=L.slice().sort((a,b)=>((a[4]?0:1)-(b[4]?0:1))||Math.abs(a[3]-tg)-Math.abs(b[3]-tg))[0];S.hut=H[1]}return H}
+function sunFor(v){const [y,mo,d]=v.split('-').map(Number),y0=new Date(y,0,1),t=(new Date(y,mo-1,d)-y0)/864e5,doy=x=>(new Date(y,x[0]-1,x[1])-y0)/864e5;
+ let a=SUN[0],b=SUN[SUN.length-1];if(t<=doy(a[0]))return[a[1],a[2]];if(t>=doy(b[0]))return[b[1],b[2]];
+ for(let i=0;i<SUN.length-1;i++){a=SUN[i];b=SUN[i+1];if(t<=doy(b[0])){const f=(t-doy(a[0]))/(doy(b[0])-doy(a[0]));return[a[1]+f*(b[1]-a[1]),a[2]+f*(b[2]-a[2])]}}}
+function dayInfo(v,id){const [y,m,d]=v.split('-').map(Number),wd=new Date(y,m-1,d).getDay(),late=id==='gotemba'||id==='fujinomiya';
+ if(m<7||m>9||(m===9&&d>10))return{k:'closed',t:'outside the climbing season'};
+ if(late&&m===7&&d<10)return{k:'closed',t:'before this trail usually opens (July 10)'};
+ if(PEAK[v])return{k:'peak',t:PEAK[v]+', one of the busiest days'};
+ if(wd===0||wd===6)return{k:'wkend',t:'a weekend, so busier'};
+ return{k:'ok',t:'a weekday',rain:m===7&&d<20}}
+function costs(){const id=trailId(),T=T_(),tr=TRV[id][S.from],L=[['Climbing fee','Per person, per climb',4000,4000]];
+ if(S.style==='hut'){const H=hutFor(T);if(H[4])L.push(['Hut: '+H[1],'Dinner and breakfast, 2026 rate; weekends cost more',H[4],H[5]||H[4]]);else L.push(['Hut: '+H[1],'No 2026 price found; typical range shown',13000,15000])}
+ L.push(['Transport, round trip',tr[3]?'Plus the Shinkansen fare, not included':'From '+Q[0].o.find(o=>o[0]===S.from)[1],tr[0],tr[1]]);
+ L.push(['Food, water and toilets','Toilets cost about ¥200–300 a visit',3000,5000]);
+ if(S.xpre)L.push(['Night before near the mountain','Guesthouse or hotel; rough guide',8000,15000]);
+ if(S.xgear)L.push(['Gear rental set','Boots, rainwear, poles; rough guide',10000,15000]);
+ const lo=L.reduce((a,l)=>a+l[2],0),hi=L.reduce((a,l)=>a+l[3],0);return{L,lo,hi}}
+// ================= plan =================
+function plan(){
+ const T=T_(),p=+S.pace,[h,mi]=(S.start||'12:30').split(':').map(Number),s=h*60+mi,[sr,ss]=sunFor(S.date),c=cum(T,p),last=T.st.length-1,warn=[],rows=[],pts=[];
+ const gate=s>=840||s<180;let summit,hutN='',hutE=0,hutT=0;
+ rows.push({t:s,b:'Leave the '+T.st[0][0],s:T.st[0][1].toLocaleString()+' m. Rest about an hour here first to adjust to the altitude.',k:1});pts.push([s,T.st[0][1]]);
+ if(S.style==='hut'){
+  const H=hutFor(T),he=H[3],hc=Math.min(tAt(T,he),T.up-1)*p;hutN=H[1];hutE=Math.max(he,T.st[0][1]);
+  for(let i=1;i<last;i++)if(T.st[i][1]<he-15){pts.push([s+c[i],T.st[i][1]]);rows.push({t:s+c[i],b:T.st[i][0]+' station',s:T.st[i][1].toLocaleString()+' m'})}
+  const arr=s+hc;hutT=arr;summit=1440+sr-15;let leave=summit-(c[last]-hc);
+  pts.push([arr,hutE]);rows.push({t:arr,b:'Check in at '+H[1],s:H[2]+', '+hutE.toLocaleString()+' m. '+(H[4]?'From '+yen(H[4])+' each with dinner and breakfast. ':'')+'Eat and sleep early.',k:1});
+  if(leave<arr+150){leave=arr+150;summit=leave+c[last]-hc;warn.push(['You reach the hut late, leaving under 2½ hours of sleep before the sunrise push. Start earlier or pick a lower hut.',''])}
+  if(c[last]-hc>270)warn.push(['This hut leaves a '+dur(c[last]-hc)+' climb in the dark on day 2. A higher hut makes the sunrise push easier.','info']);
+  pts.push([leave,hutE]);rows.push({t:leave,b:c[last]-hc<5?'Wake up at the summit':'Leave the hut, headlamp on',s:'About '+dur(leave-arr)+' at the hut. Queues can slow this part in busy weeks.'});
+  for(let i=1;i<last;i++)if(T.st[i][1]>he+15){const t=leave+c[i]-hc;pts.push([t,T.st[i][1]]);rows.push({t,b:T.st[i][0]+' station',s:T.st[i][1].toLocaleString()+' m'})}
+  if(gate)warn.push(['You start outside gate hours (03:00–14:00), so show your hut booking at the gate.','info']);
+ }else{
+  for(let i=1;i<last;i++){pts.push([s+c[i],T.st[i][1]]);rows.push({t:s+c[i],b:T.st[i][0]+' station',s:T.st[i][1].toLocaleString()+' m'})}
+  summit=s+c[last];
+  if(gate)warn.push(['Without a hut booking you can only start between 03:00 and 14:00.','']);
+  else if(summit%1440>840)warn.push(['You would reach the top after 14:00. Start earlier: afternoon storms are common and you need daylight to get down.','']);
+ }
+ pts.push([summit,3776]);const sunrise=S.style==='hut'&&Math.abs(summit-(1440+sr))<40;
+ rows.push({t:summit,b:'Summit, 3,776 m'+(sunrise?' at sunrise (about '+hm(sr)+')':''),s:'Kengamine, the true high point, is on the far side of the crater.',k:1});
+ let off=summit+60;
+ if(S.crater){rows.push({t:summit+45,b:'Crater walk (Ohachi-meguri)',s:'About 90 min around the rim; only in good weather.'});pts.push([summit+45,3776],[summit+135,3776]);off+=90}
+ pts.push([off,3776]);rows.push({t:off,b:'Start down',s:'Follow the '+T.sigN+' '+T.name+' signs at every junction.'});
+ const end=off+T.down*p;pts.push([end,T.st[0][1]]);rows.push({t:end,b:'Back at the '+T.st[0][0],s:TRV[T.id].last,k:1});
+ if(end%1440>ss-30||end%1440<sr)warn.push(['You would finish after dark (sunset about '+hm(ss)+'). Start earlier.','']);
+ const f=dayInfo(S.date,T.id);if(f.k==='closed')warn.push(['Your date is '+f.t+'. Pick another day in step 4.','']);else if(f.k==='peak')warn.push(['Your date is '+f.t+'. Expect queues near the summit.','info']);
+ return{T,rows,pts,warn,s,end,summit,sr,ss,up:c[last],down:T.down*p,hut:S.style==='hut',hutN,hutE,hutT}}
+function draw(){
+ const sv=$('prof');if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W||!H)return;const P=plan();
+ const m={l:W<520?40:52,r:16,t:30,b:30},x0=P.s-30,x1=P.end+30,y0=Math.min(...P.T.st.map(s=>s[1]))-250,y1=4000;
+ const X=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r),Y=e=>m.t+(1-(e-y0)/(y1-y0))*(H-m.t-m.b);
+ let o='<defs><linearGradient id="rk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a8074"/><stop offset="1" stop-color="#3d2d2a"/></linearGradient><clipPath id="cp"><path id="mpath"/></clipPath></defs>';
+ for(let d=-1;d<3;d++){const a=d*1440+P.ss,b=(d+1)*1440+P.sr;if(b>x0&&a<x1){const L=Math.max(m.l,X(a)),R=Math.min(X(b),W-m.r);if(R>L)o+=`<rect x="${L}" y="${m.t-10}" width="${R-L}" height="${H-m.t-m.b+10}" fill="#050c26" opacity=".55"/>`}}
+ [1500,2000,2500,3000,3500].filter(e=>e>y0+60).forEach(e=>{o+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(e)}" y2="${Y(e)}" stroke="#ffffff1f"/><text x="${m.l-6}" y="${Y(e)+4}" text-anchor="end" fill="#c9d3ee" font-size="12">${W<520?(e/1000)+'k':e.toLocaleString()}</text>`});
+ const step=(x1-x0)/60>14?(W<520?360:240):(W<520?240:120);
+ for(let t=Math.ceil(x0/step)*step;t<x1;t+=step)o+=`<text x="${X(t)}" y="${H-10}" text-anchor="middle" fill="#c9d3ee" font-size="12">${hm(t)}</text>`;
+ const pts=P.pts.slice().sort((a,b)=>a[0]-b[0]);
+ const d='M'+X(pts[0][0])+','+(H-m.b)+pts.map(p=>'L'+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('')+'L'+X(pts[pts.length-1][0])+','+(H-m.b)+'Z';
+ o+=`<path d="${d}" fill="url(#rk)"/><g clip-path="url(#cp)"><rect x="0" y="0" width="${W}" height="${Y(3330)}" fill="#f5f7fc"/></g>`;
+ o+=`<path d="${pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="#ffb39f" stroke-width="2.5" stroke-linejoin="round"/>`;
+ const sx=X(1440+P.sr);if(P.hut&&sx>m.l&&sx<W-m.r)o+=`<circle cx="${sx}" cy="${Y(3776)-2}" r="${W<520?10:14}" fill="#e4502b"/>`;
+ const lab='paint-order:stroke;stroke:#0f2353;stroke-width:4px';
+ o+=`<text x="${X(P.summit)}" y="${Y(3776)-16}" text-anchor="middle" fill="#fff" font-size="13" font-weight="700" style="${lab}">${hm(P.summit)} summit</text>`;
+ o+=`<text x="${X(P.s)+6}" y="${Y(P.T.st[0][1])-10}" fill="#fff" font-size="13" style="${lab}">${hm(P.s)} start</text>`;
+ if(P.hut){const hx=X(P.hutT),nm=W<520&&P.hutN.length>14?P.hutN.slice(0,13)+'…':P.hutN,anc=hx>W*.6?'end':'start';o+=`<rect x="${hx-6}" y="${Y(P.hutE)-6}" width="12" height="12" fill="#e4502b" stroke="#fff" stroke-width="2"/><text x="${anc==='end'?hx-12:hx+12}" y="${Y(P.hutE)+22}" text-anchor="${anc}" fill="#fff" font-size="13" font-weight="700" style="${lab}">${nm}</text>`}
+ o+=`<text x="${W-m.r}" y="18" text-anchor="end" fill="#c9d3ee" font-size="12">Night shaded · sunrise about ${hm(P.sr)}</text>`;
+ sv.innerHTML=o;sv.querySelector('#mpath').setAttribute('d',d);
+}
+// ================= renderers =================
+function rNav(){const cur=STEPS.findIndex(s=>s[0]===S.step);
+ $('stepnav').innerHTML=STEPS.map((s,i)=>`<li><button type="button" data-go="${s[0]}" class="${i<cur?'done':''}" ${i===cur?'aria-current="step"':''}><b>${i<cur?'✓':i+1}</b>${s[1]}</button></li>`).join('');}
+function rSum(){const T=T_(),c=costs(),f=dayInfo(S.date,T.id),H=S.style==='hut'?hutFor(T):null;
+ const row=(go,k,v,sm)=>`<button type="button" data-go="${go}"><span class="dt">${k}</span><span class="dd">${v}${sm?`<small>${sm}</small>`:''}</span></button>`;
+ const html=`<h3>Your climb</h3><div class="rows">${row('you','Group',S.n+(S.n===1?' traveller':' travellers'),'From '+Q[0].o.find(o=>o[0]===S.from)[1])}${row('trail','Trail',T.name+(S.trail&&S.trail!==best()?'':' (best match)'),T.pref+' · '+T.sigN+' signs')}${row('stay','Date',niceDate(S.date),f.t)}${row('stay','Stay',H?H[1]:'Day climb, no hut',H?H[2]+' · '+H[3].toLocaleString()+' m':'')}${row('plan','Start',S.start+' from the 5th station',({'1.2':'Relaxed','1':'Standard','0.85':'Fast'})[S.pace]+' pace')}</div><div class="cost"><span>Per person</span><b>${yen(c.lo,c.hi)}</b></div>${S.n>1?`<div class="cost" style="border:0;margin-top:0;padding-top:2px"><span>Group of ${S.n}</span><b style="font-size:17px">${yen(c.lo*S.n,c.hi*S.n)}</b></div>`:''}`;
+ $('sum-d').innerHTML=html;$('sum-m').innerHTML=html;$('msumcost').textContent=T.name+' · '+yen(c.lo)+'+ pp';}
+function rYou(){
+ $('qs').innerHTML=`<div class="q"><h3>How many of you are going?</h3><div class="stepper"><button type="button" data-n="-1" aria-label="One fewer traveller">−</button><output aria-live="polite">${S.n} ${S.n===1?'traveller':'travellers'}</output><button type="button" data-n="1" aria-label="One more traveller">+</button></div></div>`+
+  Q.map(q=>`<div class="q"><h3>${q.q}${q.h?`<small>${q.h}</small>`:''}</h3><div class="opts" role="group" aria-label="${q.q}">${q.o.map(o=>`<button type="button" data-q="${q.id}" data-v="${o[0]}" aria-pressed="${S[q.id]===o[0]}">${o[1]}</button>`).join('')}</div></div>`).join('');
+ const R=scores(),top=R[0].id,id=trailId(),why=[];Q.forEach(q=>{const r=RS[q.id]?.[S[q.id]]?.[id];if(r)why.push(r)});
+ if(why.length<2)why.push(TR.find(t=>t.id===id).pro[0]+'.');
+ $('rec').innerHTML=`<div class="k">${id===top?'Your best match':'You picked'}</div><h3>${NM[id]} trail</h3><ul>${why.slice(0,4).map(w=>`<li>${w}</li>`).join('')}</ul><div class="rank" role="group" aria-label="All trails, best match first">${R.map(r=>`<button type="button" data-t="${r.id}" aria-pressed="${r.id===id}"><span>${NM[r.id]}</span><i><b style="width:${r.pct}%"></b></i><em>${r.pct}%</em></button>`).join('')}</div><p class="note">Tap a trail to pick it instead. Next, you'll see what it's like.</p>`;
+ $('toTrail').textContent='See the '+NM[id]+' trail';}
+function trailArt(id){let sd=({yoshida:7,subashiri:19,gotemba:31,fujinomiya:43})[id];const R=()=>(sd=sd*16807%2147483647)/2147483647;
+ const T=TR.find(t=>t.id===id),sig=T.sig;let o=`<svg viewBox="0 0 600 240" role="img" aria-label="Illustration of the ${T.name} trail"><defs><linearGradient id="ts${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14286a"/><stop offset=".8" stop-color="#3b56a4"/><stop offset="1" stop-color="#ef9a6a"/></linearGradient><linearGradient id="tr${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a6e62"/><stop offset="1" stop-color="#4a3632"/></linearGradient></defs><rect width="600" height="240" fill="url(#ts${id})"/>`;
+ for(let i=0;i<14;i++)o+=`<circle cx="${(R()*600).toFixed(0)}" cy="${(R()*70).toFixed(0)}" r="${(R()*1.4+.5).toFixed(1)}" fill="#fff" opacity=".7"/>`;
+ const hut=(x,y,sc=1)=>`<g transform="translate(${x} ${y}) scale(${sc})"><rect x="-12" y="-8" width="24" height="10" fill="#8c8c86"/><path d="M-15 -7 L0 -15 L15 -7Z" fill="#3d4b5c"/><rect x="-4" y="-5" width="6" height="5" fill="#f2d28a"/></g>`;
+ const hiker=(x,y,lamp)=>`<g><circle cx="${x}" cy="${y-9}" r="3" fill="#14203d"/><rect x="${x-2.5}" y="${y-6}" width="5" height="9" rx="2" fill="#14203d"/>${lamp?`<circle cx="${x+1}" cy="${y-10}" r="1.6" fill="#ffe27a"/>`:''}</g>`;
+ const sign=(x,y)=>`<rect x="${x}" y="${y-30}" width="4" height="30" fill="#5b3b2a"/><rect x="${x-14}" y="${y-36}" width="32" height="14" rx="2" fill="${sig}"/>`;
+ if(id==='yoshida'){
+  o+=`<path d="M0 240 L0 200 L600 34 L600 240Z" fill="url(#tr${id})"/><path d="M455 74 L600 34 L600 62 Q560 70 520 64 Q490 78 455 74Z" fill="#f5f7fc"/>`;
+  const z=[[40,214],[180,190],[90,166],[260,142],[170,122],[330,104],[250,90],[400,78],[330,66],[470,56]];
+  o+=`<polyline points="${z.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#ffd2c4" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+  [[150,186],[200,158],[240,150],[290,130],[205,118],[300,100],[350,94],[280,86]].forEach(p=>o+=hut(p[0],p[1],.9));
+  for(let i=1;i<z.length-1;i++){const [a,b]=z[i],[c,d]=z[i+1];for(let k=0;k<5;k++){const f=R();o+=`<circle cx="${(a+(c-a)*f).toFixed(1)}" cy="${(b+(d-b)*f-3).toFixed(1)}" r="1.8" fill="#ffe27a"/>`}}
+  o+=sign(30,226);
+ }else if(id==='subashiri'){
+  o+=`<path d="M0 240 L0 190 L600 40 L600 240Z" fill="url(#tr${id})"/><path d="M470 72 L600 40 L600 66 Q560 76 520 70 Q500 82 470 72Z" fill="#f5f7fc"/>`;
+  o+=`<path d="M380 98 L470 76 L600 230 L470 240Z" fill="#b89a86" opacity=".75"/><path d="M420 110 L540 240" stroke="#d9c2b0" stroke-width="3" stroke-dasharray="2 8"/>`;
+  o+=`<polyline points="60,210 200,178 130,154 280,130 220,112 360,96 330,84 450,72" fill="none" stroke="#ffd2c4" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+  for(let i=0;i<70;i++){const x=R()*380,yb=196-x*.26+R()*60;if(yb<150)continue;const h=12+R()*14;o+=`<path d="M${x.toFixed(0)} ${(yb-h).toFixed(0)} l${(h*.35).toFixed(1)} ${h.toFixed(0)} h${(-h*.7).toFixed(1)}z" fill="${R()>.5?'#2c5a3d':'#1f4a31'}"/>`}
+  [[290,128],[230,110],[365,94]].forEach(p=>o+=hut(p[0],p[1],.9));o+=hiker(500,190,false)+hiker(520,214,false)+sign(24,232);
+ }else if(id==='gotemba'){
+  o+=`<path d="M0 240 L0 214 C120 190 300 130 600 46 L600 240Z" fill="url(#tr${id})"/><path d="M500 76 L600 46 L600 70 Q560 80 530 76Z" fill="#f5f7fc"/>`;
+  o+=`<path d="M300 132 q28 -40 64 -22 q-18 22 -64 22z" fill="#3a2a27"/><text x="326" y="102" font-size="12" fill="#ffd2c4" text-anchor="middle" font-family="Zen Kaku Gothic New,sans-serif">Hōei crater</text>`;
+  for(let i=0;i<160;i++){const x=R()*600,y=240-R()*(240-(214-x*.28));o+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(R()*1.6+.4).toFixed(1)}" fill="#c6ab98" opacity=".5"/>`}
+  o+=`<path d="M40 226 L520 82" stroke="#ffd2c4" stroke-width="2.5" stroke-dasharray="5 6" fill="none"/>`+hut(380,128,.8)+hut(430,112,.8)+hiker(200,182,false)+sign(26,234);
+ }else{
+  o+=`<rect y="196" width="600" height="44" fill="#2a4f8f"/><path d="M0 204 h600" stroke="#ffd2c4" stroke-width="1" opacity=".5"/><ellipse cx="90" cy="206" rx="60" ry="3" fill="#ffd2c4" opacity=".5"/>`;
+  o+=`<path d="M140 240 L320 20 Q340 12 360 20 L600 160 L600 240Z" fill="url(#tr${id})"/><path d="M300 44 L320 20 Q340 12 360 20 L386 36 Q360 48 340 40 Q318 52 300 44Z" fill="#f5f7fc"/>`;
+  for(let i=0;i<34;i++){const t=R(),x=180+t*150+R()*120,y=220-t*170+R()*20;const w=6+R()*12;o+=`<path d="M${x.toFixed(0)} ${y.toFixed(0)} l${w.toFixed(0)} -${(w*.6).toFixed(0)} l${(w*.6).toFixed(0)} ${(w*.7).toFixed(0)}z" fill="#3a2a27" opacity=".8"/>`}
+  o+=`<polyline points="250,226 270,190 250,170 282,140 266,120 300,90 290,70 318,44" fill="none" stroke="#ffd2c4" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+  [[262,180],[290,136],[284,104],[306,72]].forEach(p=>o+=hut(p[0],p[1],.85));o+=hiker(272,160,false)+hiker(292,118,false)+sign(226,234);
+ }
+ return o+'</svg>';}
+function rTrail(){const id=trailId(),T=T_(),top=best(),tv=TRV[id],tr=tv[S.from],nh=hutsOn(id).length;
+ $('trailTitle').textContent='The '+T.name+' trail';
+ $('ttabs').innerHTML=TR.map(t=>`<button type="button" data-t="${t.id}" aria-pressed="${t.id===id}"><span class="dot" style="background:${t.sig}"></span>${t.name}${t.id===top?'<em>Best match</em>':''}</button>`).join('');
+ $('tcard').innerHTML=`<article class="tcard"><figure class="tart" style="margin:0">${trailArt(id)}<figcaption><span>Illustration: ${({yoshida:'busy switchbacks with huts clustered at the 7th–8th',subashiri:'forest lower slopes, then the sand run on the way down',gotemba:'a long, empty gravel slope past the Hōei crater',fujinomiya:'steep and rocky, facing the sea, huts at every station'})[id]}</span><a href="${TURL[id]}">Official trail guide</a></figcaption></figure><div class="thead"><div><h3>${T.name}</h3><small>${T.pref} · ${T.sigN} trail signs · open ${T.open} (2026)</small></div><div class="tstats"><div><b>${T.st[0][1].toLocaleString()} m</b>Start</div><div><b>${dur(T.up)}</b>Up</div><div><b>${dur(T.down)}</b>Down</div><div><b>${nh}</b>Huts</div><div><b>${(T.n/1000).toFixed(0)}k</b>Climbers in 2024</div></div></div>
+  <div class="tbody"><div><h4>Good</h4><ul class="pc pro">${T.pro.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h4>Watch out for</h4><ul class="pc con">${T.con.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+  <div class="wide"><h4>Getting there from ${Q[0].o.find(o=>o[0]===S.from)[1]}</h4><p>${tr[2]}</p><p><b>${tv.last}</b></p><p class="note">Round trip about ${yen(tr[0],tr[1])} per person${tr[3]?' plus the Shinkansen':''}. Mountain buses run only in the climbing season.</p></div></div></article>${walkHTML(id)}${videos(id)}<p class="phnote">Real photos show when the planner runs from your Mac or your own website. Here, the cards show times and heights only.</p>`;
+ $('cmpT').innerHTML=`<thead><tr><th>Trail</th><th class="n">Start</th><th class="n">Up</th><th class="n">Down</th><th class="n">Huts</th><th class="n">Climbers 2024</th><th class="n">Your transport</th></tr></thead><tbody>${TR.map(t=>`<tr><td><b>${t.name}</b></td><td class="n">${t.st[0][1].toLocaleString()} m</td><td class="n">${dur(t.up)}</td><td class="n">${dur(t.down)}</td><td class="n">${hutsOn(t.id).length}</td><td class="n">${t.n.toLocaleString()}</td><td class="n">${yen(TRV[t.id][S.from][0])}</td></tr>`).join('')}</tbody>`;
+ $('toStay').textContent='Choose '+T.name;}
+function rStay(){const id=trailId(),T=T_();
+ const good=k=>k==='ok'||(k==='wkend'&&S.when!=='weekday')||(k==='peak'&&S.when==='any');
+ const mon=(m,last)=>{let c='';for(let i=0;i<new Date(2027,m-1,1).getDay();i++)c+='<span></span>';
+  for(let d=1;d<=last;d++){const v='2027-'+p2(m)+'-'+p2(d),f=dayInfo(v,id);c+=`<button type="button" class="d ${f.k}${good(f.k)?' good':''}${f.rain?' rain':''}${S.date===v?' pick':''}" data-date="${v}" ${f.k==='closed'?'disabled':''} aria-label="${niceDate(v)}, ${f.t}">${d}</button>`}
+  return `<div class="mon"><h4>${['','','','','','','','July','August','September'][m]} 2027</h4><div class="wk"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div><div class="days">${c}</div></div>`};
+ const f=dayInfo(S.date,id);
+ $('calw').innerHTML=`<div class="lg"><span><i class="sw" style="background:var(--ind)"></i>Good fit for you</span><span><i class="sw" style="background:color-mix(in srgb,var(--sun) 22%,var(--bg))"></i>Weekend</span><span><i class="sw" style="background:var(--sun)"></i>Holiday peak</span><span><i class="sw" style="background:var(--card)"></i>Open</span><span><i class="sw" style="background:#7fb6ff;border-radius:50%;width:8px;height:8px"></i>Rainy season may linger</span></div>
+ <div class="cal">${mon(7,31)}${mon(8,31)}${mon(9,10)}</div>
+ <div class="datepick"><span>Your date</span><b>${niceDate(S.date)}</b><span class="note" style="margin:0">${f.t}${f.k==='closed'?'. Pick another day.':''}</span></div>
+ <p class="note">The rainy season usually ends mid-to-late July, and late August is quieter after Obon. 2027 dates assume the 2026 season pattern; official dates come out in spring.</p>`;
+ $('modes').innerHTML=[['hut','Overnight in a hut','Sleep on the mountain and reach the top for sunrise. Recommended for first-timers.'],['day','In one day','Up and down in daylight, no hut. Long and tiring; the start must be 03:00–14:00.']].map(o=>`<button type="button" data-mode="${o[0]}" aria-pressed="${S.style===o[0]}"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('');
+ $('hutw').hidden=S.style!=='hut';if(S.style!=='hut')return;
+ const cur=hutFor(T);
+ $('hsort').innerHTML=[['elev','Lowest first'],['price','Cheapest first'],['push','Shortest day 2']].map(o=>`<button type="button" class="chip" data-hs="${o[0]}" aria-pressed="${S.hs===o[0]}">${o[1]}</button>`).join('')+`<button type="button" class="chip" data-hp="1" aria-pressed="${S.hp}">Private rooms only</button>`;
+ let rows=hutsOn(id).filter(h=>!S.hp||PRIV.has(h[1])).map(h=>{const d1=tAt(T,h[3]);return{h,d1,d2:T.up-d1}});
+ rows.sort(S.hs==='price'?(a,b)=>(a.h[4]??1e9)-(b.h[4]??1e9):S.hs==='push'?(a,b)=>a.d2-b.d2:(a,b)=>a.h[3]-b.h[3]);
+ $('hl').innerHTML=rows.length?rows.map(r=>{const h=r.h,w=v=>(Math.max(0,v)/T.up*100).toFixed(1),on=h[1]===cur[1];
+  return `<li class="${on?'on':''}"><div class="hn"><div class="row">${HPH[h[1]]?photo(HPH[h[1]],'mini'):''}<div><b>${h[1]}</b><span>${h[2]} · ${h[3].toLocaleString()} m</span>${HURL[h[1]]?`<a href="${HURL[h[1]]}">Hut website</a>`:`<a href="https://www.fujisan-climb.jp/en/mountainhut_${h[0]}/">Official hut list</a>`}<div>${PRIV.has(h[1])?'<span class="tag">Private rooms</span>':''}${h[6]?`<span class="tag">${h[6]}</span>`:''}${(h[7]||[]).length?`<span class="tag">Shared with ${h[0]===id?h[7].map(x=>NM[x]).join(', '):NM[h[0]]}</span>`:''}</div></div></div></div>
+  <div class="hp">${h[4]?`<b>${yen(h[4])}</b><span>${h[5]?'to '+yen(h[5]):'with 2 meals'}</span>`:'<b style="font-size:15px">Check site</b><span>no 2026 price</span>'}</div>
+  <div class="ef"><div class="split" role="img" aria-label="Day 1 ${dur(r.d1)}, day 2 ${dur(r.d2)}"><i style="width:${w(r.d1)}%"></i><i style="width:${w(r.d2)}%"></i></div><small><span>Day 1 <b>${dur(r.d1)}</b></span><span>Day 2 <b>${r.d2<5?'none':dur(r.d2)}</b></span></small></div>
+  <button type="button" class="pick" data-hut="${h[1]}" aria-pressed="${on}">${on?'Chosen':'Choose'}</button></li>`}).join(''):'<li><p class="note">No huts with private rooms on this trail. Clear the filter.</p></li>';}
+function rPlan(){const P=plan(),c=costs(),T=P.T;
+ $('planTitle').textContent=T.name+' trail, '+(S.style==='hut'?'with a night at '+P.hutN:'in one day');
+ $('start').value=S.start;$('pace').value=S.pace;$('crater').checked=S.crater;
+ $('kpis').innerHTML=`<div><b>${dur(P.up)}</b><span>Walking up</span></div><div><b>${dur(P.down)}</b><span>Walking down</span></div><div><b>${(3776-T.st[0][1]).toLocaleString()} m</b><span>Height gained</span></div>`;
+ $('warns').innerHTML=P.warn.map(w=>`<p class="warn ${w[1]}">${w[0]}</p>`).join('');
+ $('tl').innerHTML=P.rows.sort((a,b)=>a.t-b.t).map(r=>`<li class="${r.k?'key':''}"><time>${fmtT(r.t)}</time><div><b>${r.b}</b><span>${r.s}</span></div></li>`).join('');
+ $('cost').innerHTML=`<table class="costt">${c.L.map(l=>`<tr><td>${l[0]}<small>${l[1]}</small></td><td>${yen(l[2],l[3])}</td></tr>`).join('')}<tr class="tot"><td>Per person</td><td>${yen(c.lo,c.hi)}</td></tr>${S.n>1?`<tr class="tot"><td>Group of ${S.n}</td><td>${yen(c.lo*S.n,c.hi*S.n)}</td></tr>`:''}</table>
+ <div class="togs"><label><input type="checkbox" data-x="xpre" ${S.xpre?'checked':''}> Add a night before near the mountain</label><label><input type="checkbox" data-x="xgear" ${S.xgear?'checked':''}> Add gear rental</label></div>${groupTip()}`;
+ requestAnimationFrame(draw);}
+function groupTip(){const n=S.n;let t='';
+ if(n===2)t='For two, private rooms cost a little more: Kami-Edoya has them from ¥14,000 each. Book both beds in one reservation.';
+ else if(n>=3&&n<=4)t='For 3–4 people, shared taxis start to pay: Gotemba to Fujinomiya 5th Station is about ¥7,600, or about '+yen(Math.round(7600/n/100)*100)+' each. Book everyone in one reservation.';
+ else if(n>=5)t='For '+n+' people: several huts cap a booking at 4, so book sub-groups the moment reservations open. Walk at the slowest person\'s pace, or consider a guided tour package.';
+ else t='Going solo: a dorm bed is the cheapest stay. Leave your plan and return time with someone.';
+ return `<p class="warn info" style="margin-top:12px">${t}</p>`;}
+function todoItems(){const id=trailId(),T=T_(),H=S.style==='hut'?hutFor(T):null,tv=TRV[id],n=S.n;
+ const L=[];
+ L.push(['fit','Now to June','Get trail-fit','A few long hill walks with your pack. Fuji is 8–12 hours of walking.']);
+ if(H)L.push(['hut','January to May',`Book ${H[1]} for ${niceDate(S.date)}`,`${n} ${n===1?'bed':'beds'}, ${H[4]?'about '+yen(H[4]*n)+(n>1?' in total':''):'check the price on its site'}. For 2026, huts opened bookings between mid-January and May. <a href="https://www.fujisan-climb.jp/en/mountainhut_${id}/">Hut list for ${T.name}</a>`]);
+ L.push(['permit',id==='yoshida'?'April–May':'May',id==='yoshida'?'Reserve the Yoshida trail permit':'Register on FUJI NAVI',id==='yoshida'?`Pay ${yen(4000*n)} (${yen(4000)} each) on Yamanashi's reservation system, which opened April 27 in 2026. Daily cap of 4,000 climbers.`:`Shizuoka's system for its three trails, which opened May 8 in 2026. Pay ${yen(4000*n)} (${yen(4000)} each) and keep the QR codes.`]);
+ L.push(['bus','June',`Reserve ${tv.book}`,tv[S.from][2]+' '+tv.last]);
+ L.push(['gear','June','Buy or rent your gear','Use the packing list. Rental shops near the mountain and online deliver full sets.']);
+ L.push(['week','Week before','Check the forecast and trail status','Use the summit forecast, not the town one. Check the official site for closures.']);
+ L.push(['day','On the day',`Leave the ${T.st[0][0]} at ${S.start}`,'Carry cash and coins, your permit QR and ID. Rest an hour at the 5th station first.']);
+ return L;}
+function rBook(){const L=todoItems(),done=L.filter(l=>S.checks[l[0]]).length;
+ $('todo').innerHTML=L.map(l=>`<li><label><input type="checkbox" data-ck="${l[0]}" ${S.checks[l[0]]?'checked':''}><div><span class="when">${l[1]}</span><b>${l[2]}</b><span>${l[3]}</span></div></label></li>`).join('');
+ $('tbar').style.width=(done/L.length*100)+'%';
+ const all=PACK.flatMap(g=>g[1].map(i=>i[0])),pn=all.filter(k=>S.pack[k]).length;
+ $('groups').innerHTML=PACK.map(g=>`<h4>${g[0]}</h4>`+g[1].map(it=>`<label class="item"><input type="checkbox" data-pk="${it[0]}" ${S.pack[it[0]]?'checked':''}><span><b>${it[0]}</b><small>${it[1]}</small></span></label>`).join('')).join('');
+ $('pcount').textContent=pn+' of '+all.length+' packed';$('pbar').style.width=(pn/all.length*100)+'%';}
+function planText(){const P=plan(),c=costs(),T=P.T;
+ return `My Mt Fuji climb\n${S.n} ${S.n===1?'traveller':'travellers'} · ${T.name} trail · ${niceDate(S.date)}\n${S.style==='hut'?'Hut: '+P.hutN:'Day climb'}\n\n`+P.rows.map(r=>hm(r.t)+(r.t>=1440?' (+1)':'')+'  '+r.b).join('\n')+`\n\nCost per person: ${yen(c.lo,c.hi)}${S.n>1?'\nGroup total: '+yen(c.lo*S.n,c.hi*S.n):''}\n\nTo book:\n`+todoItems().map(l=>'- '+l[1]+': '+l[2]).join('\n');}
+function renderAll(){rNav();rSum();rYou();rTrail();rStay();rPlan();rBook();save()}
+// ================= navigation =================
+function show(id,scroll){if(!STEPS.some(s=>s[0]===id))id='start';S.step=id;
+ document.querySelectorAll('section[data-step]').forEach(s=>s.hidden=s.dataset.step!==id);
+ renderAll();try{if(location.hash!=='#'+id)history.replaceState(null,'','#'+id)}catch(e){}
+ if(scroll)window.scrollTo(0,0);if(id==='plan')requestAnimationFrame(draw);
+ const cur=document.querySelector('.steps [aria-current=step]');if(cur)cur.scrollIntoView({block:'nearest',inline:'center'});}
+{const d=new Date(),y=d.getFullYear(),mo=d.getMonth()+1,dd=d.getDate(),inS=mo===7||mo===8||(mo===9&&dd<=10);
+ const next=new Date(inS?y:(mo<7?y:y+1),6,1),days=Math.ceil((next-new Date(y,mo-1,dd))/864e5);
+ $('season').innerHTML=inS?'<b>The climbing season is open now.</b> Trails close September 10.':`<b>The trails are closed for winter.</b> Climbing outside the season is prohibited. The next season usually opens in early July, about ${days} days away, and planning now is the right time.`;}
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){if(g.closest('.steps')||g.closest('.sum'))document.getElementById('msum').open=false;show(g.dataset.go,true);return}
+ const a=e.target.closest('[data-act]');
+ if(a&&a.dataset.act==='reset'){S=JSON.parse(JSON.stringify(DEF));show('start',true);return}
+ if(a&&a.dataset.act==='copy'){const t=planText();const done=()=>{$('copymsg').textContent='Copied. Paste it into a message or your notes.'};
+  try{navigator.clipboard.writeText(t).then(done,()=>{$('plantext').hidden=false;$('plantext').textContent=t;$('copymsg').textContent='Copying was blocked here, so the plan is shown below to select and copy.'})}catch(x){$('plantext').hidden=false;$('plantext').textContent=t}return}
+ const nb=e.target.closest('[data-n]');if(nb){S.n=Math.max(1,Math.min(20,S.n+ +nb.dataset.n));renderAll();return}
+ const q=e.target.closest('[data-q]');if(q){S[q.dataset.q]=q.dataset.v;S.trail=null;S.hut=null;renderAll();return}
+ const t=e.target.closest('[data-t]');if(t){S.trail=t.dataset.t;S.hut=null;if(dayInfo(S.date,S.trail).k==='closed')S.date='2027-07-21';renderAll();return}
+ const dt=e.target.closest('[data-date]');if(dt&&!dt.disabled){S.date=dt.dataset.date;renderAll();return}
+ const md=e.target.closest('[data-mode]');if(md){S.style=md.dataset.mode;if(S.style==='day'&&S.start>'10:00')S.start='05:30';if(S.style==='hut'&&S.start<'08:00')S.start='12:30';renderAll();return}
+ const hs=e.target.closest('[data-hs]');if(hs){S.hs=hs.dataset.hs;renderAll();return}
+ if(e.target.closest('[data-hp]')){S.hp=!S.hp;renderAll();return}
+ const wb=e.target.closest('[data-w]');if(wb){const w=$('walk');if(w){const c=w.querySelector('.wc');w.scrollBy({left:(+wb.dataset.w)*((c?c.offsetWidth:260)+12),behavior:'smooth'})}return}
+ const hu=e.target.closest('[data-hut]');if(hu){S.hut=hu.dataset.hut;renderAll();return}
+});
+document.addEventListener('change',e=>{const el=e.target;
+ if(el.dataset.x){S[el.dataset.x]=el.checked;renderAll()}
+ else if(el.dataset.ck){S.checks[el.dataset.ck]=el.checked;renderAll()}
+ else if(el.dataset.pk){S.pack[el.dataset.pk]=el.checked;rBook();save()}
+});
+$('start').addEventListener('change',()=>{if($('start').value){S.start=$('start').value;renderAll()}});
+$('pace').addEventListener('change',()=>{S.pace=$('pace').value;renderAll()});
+$('crater').addEventListener('change',()=>{S.crater=$('crater').checked;renderAll()});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='walk'&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();const c=e.target.querySelector('.wc');e.target.scrollBy({left:(e.key==='ArrowRight'?1:-1)*((c?c.offsetWidth:260)+12),behavior:'smooth'})}});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.step)show(h,true)});
+$('startph').innerHTML=['sunrise','yo1','crater'].map(k=>photo(k)).join('');
+$('hutph').innerHTML=['taishi','kamiedo','unjo'].map(k=>photo(k)).join('');
+const ro=new ResizeObserver(()=>draw());ro.observe($('prof'));
+show((location.hash.slice(1))||S.step,false);
+}
+</script>
+</body>
+</html>
