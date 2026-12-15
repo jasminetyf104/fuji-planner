@@ -1,0 +1,29 @@
+name: Fetch photos
+on:
+  push:
+    branches: [add-photos]
+    paths: [photos/sources.txt, .github/workflows/fetch-photos.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download photos from Wikimedia Commons
+        run: |
+          mkdir -p photos
+          while read -r name url; do
+            [ -z "$name" ] && continue
+            curl -fsSL --retry 3 -A "fuji-planner/1.0 (https://github.com/jasminetyf104/fuji-planner)" -o "photos/$name.jpg" "$url" || echo "FAILED $name"
+            sleep 1
+          done < photos/sources.txt
+          ls -la photos
+      - name: Commit photos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
+          git add photos/*.jpg
+          git commit -m "Add trail and hut photos from Wikimedia Commons" || exit 0
+          git push
